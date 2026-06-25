@@ -1,130 +1,100 @@
 "use client"
 import Link from "next/link"
 import { DialogTrigger } from "@/components/ui/dialog"
-
 import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-
 import Image from "next/image"
-import { notFound } from "next/navigation"
+import { notFound, useParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, Calendar, Share2, Flag, Phone, MessageCircle } from "lucide-react"
-import { getProductById, getRelatedProducts } from "@/data"
 import ProductImageGallery from "@/components/product-image-gallery"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { formatRelativeTime } from "@/utils/date-utils"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { toast } from "@/components/ui/use-toast"
+import { toViewProduct, type ViewProduct } from "@/lib/view-model"
+import type { ProductRow } from "@/lib/db/types"
 
-// Import the utility function
-import { getIdFromSlug } from "@/utils/url-utils"
-import { slugify } from "@/lib/utils"
-
-interface ProductPageProps {
-  params: {
-    id: string
-  }
-}
-
-export default function ProductPage({ params }: ProductPageProps) {
+export default function ProductPage() {
+  const params = useParams<{ id: string }>()
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false)
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false)
   const [reportReason, setReportReason] = useState("prohibited")
   const [otherReasonText, setOtherReasonText] = useState("")
 
-  // Update the product retrieval logic to extract the ID from the slug
-  const product = getProductById(getIdFromSlug(params.id))
+  const [product, setProduct] = useState<ViewProduct | null>(null)
+  const [relatedProducts, setRelatedProducts] = useState<ViewProduct[]>([])
+  const [loading, setLoading] = useState(true)
+  const [missing, setMissing] = useState(false)
 
-  if (!product) {
-    notFound()
+  useEffect(() => {
+    let active = true
+    fetch(`/api/products/${params.id}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          if (active) setMissing(true)
+          return
+        }
+        const row: ProductRow = await res.json()
+        if (!active) return
+        const vp = toViewProduct(row)
+        setProduct(vp)
+        setLoading(false)
+
+        fetch(`/api/products/${params.id}/related?category=${row.category}&limit=4`)
+          .then((r) => r.json())
+          .then((rows: ProductRow[]) => {
+            if (active) setRelatedProducts(rows.map((r) => toViewProduct(r)))
+          })
+      })
+      .catch(() => active && setMissing(true))
+    return () => {
+      active = false
+    }
+  }, [params.id])
+
+  if (missing) notFound()
+  if (loading || !product) {
+    return <div className="container py-12 text-center text-muted-foreground">Loading product...</div>
   }
 
-  const relatedProducts = getRelatedProducts(product.category, product.id)
+  const sellerName = product.seller.name
+  const sellerPhone = product.seller.whatsapp || product.seller.phone || ""
 
-  // Format WhatsApp message with product details
   const formatWhatsAppMessage = () => {
     const message = `Hi, I'm interested in your product "${product.title}" for ${product.price} on MSU Joint. Is it still available?
     Product link > ${window.location.href}`
     return encodeURIComponent(message)
   }
 
-  // Fix the getSellerName function to ensure it never returns "Unknown Seller"
-  const getSellerName = (seller: any): string => {
-    if (typeof seller === "string") return seller
-    if (seller && typeof seller === "object" && "name" in seller) return seller.name
-    if (seller && typeof seller === "object" && "sellerId" in seller) return `Seller ${seller.sellerId}`
-    return "Seller" // Fallback to just "Seller" instead of "Unknown Seller"
-  }
-
-  // Helper function to safely get seller phone
-  const getSellerPhone = (seller: any): string | null => {
-    if (seller && typeof seller === "object" && "phone" in seller) return seller.phone
-    return "+254712345678" // Default phone number if none is provided
-  }
-
-  // Get seller information
-  const sellerName = getSellerName(product.seller)
-  const sellerPhone = getSellerPhone(product.seller)
-
-  // Format the date as relative time
-  const formattedDate = formatRelativeTime(product.postedAt)
-
-  // Share functionality
   const handleShare = async () => {
-    const shareData = {
-      title: product.title,
-      text: `Check out this ${product.title} for ${product.price} on MSU Joint!`,
-      url: window.location.href,
-    }
-
+    const shareData = { title: product.title, text: `Check out this ${product.title} for ${product.price} on MSU Joint!`, url: window.location.href }
     try {
       if (navigator.share) {
         await navigator.share(shareData)
-        toast({
-          title: "Shared successfully",
-          description: "Product has been shared",
-        })
+        toast({ title: "Shared successfully", description: "Product has been shared" })
       } else {
-        // Fallback for browsers that don't support the Web Share API
         setIsShareDialogOpen(true)
       }
-    } catch (error) {
-      console.error("Error sharing:", error)
+    } catch {
       setIsShareDialogOpen(true)
     }
   }
 
-  // Copy to clipboard function
   const copyToClipboard = () => {
     navigator.clipboard.writeText(window.location.href)
-    toast({
-      title: "Link copied",
-      description: "Product link has been copied to clipboard",
-    })
+    toast({ title: "Link copied", description: "Product link has been copied to clipboard" })
     setIsShareDialogOpen(false)
   }
 
-  // Report functionality
-  const handleReport = () => {
-    setIsReportDialogOpen(true)
-  }
-
   const handleReportSubmit = () => {
-    // In a real app, this would send the report to a backend
     const reasonText = reportReason === "other" ? otherReasonText : reportReason
     console.log(`Reporting product ${product.id} for reason: ${reasonText}`)
-
-    toast({
-      title: "Report submitted",
-      description: "Thank you for your feedback. We'll review this product.",
-    })
-
-    // Reset form and close dialog
+    toast({ title: "Report submitted", description: "Thank you for your feedback. We'll review this product." })
     setReportReason("prohibited")
     setOtherReasonText("")
     setIsReportDialogOpen(false)
@@ -133,17 +103,15 @@ export default function ProductPage({ params }: ProductPageProps) {
   return (
     <div className="container py-8 md:py-12">
       <div className="grid gap-8 md:grid-cols-2 lg:gap-12">
-        {/* Product Images */}
         <div>
-          <ProductImageGallery images={product.images || [product.image]} title={product.title} />
+          <ProductImageGallery images={product.images} title={product.title} />
         </div>
 
-        {/* Product Details */}
         <div className="flex flex-col gap-4">
           <div className="flex justify-between items-center">
-            <Link href={`/products/category/${product.category.toLowerCase().replace(/\s+/g, "-")}`}>
+            <Link href={`/products/category/${product.category}`}>
               <Badge variant="outline" className="hover:bg-secondary transition-colors">
-                {product.category}
+                {product.categoryName}
               </Badge>
             </Link>
             <div className="flex gap-2">
@@ -151,7 +119,7 @@ export default function ProductPage({ params }: ProductPageProps) {
                 <Share2 className="h-4 w-4" />
                 <span className="sr-only">Share</span>
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleReport}>
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsReportDialogOpen(true)}>
                 <Flag className="h-4 w-4" />
                 <span className="sr-only">Report</span>
               </Button>
@@ -170,7 +138,7 @@ export default function ProductPage({ params }: ProductPageProps) {
             </div>
             <div className="flex items-center gap-1">
               <Calendar className="h-4 w-4" />
-              <span>Posted {formattedDate}</span>
+              <span>Posted {product.date}</span>
             </div>
           </div>
 
@@ -182,7 +150,6 @@ export default function ProductPage({ params }: ProductPageProps) {
 
           <Separator />
 
-          {/* Description */}
           <div className="flex flex-col gap-2">
             <h2 className="font-semibold">Description</h2>
             <p className="text-muted-foreground whitespace-pre-line">
@@ -192,29 +159,31 @@ export default function ProductPage({ params }: ProductPageProps) {
 
           <Separator />
 
-          {/* Seller Info */}
           <div className="flex flex-col gap-4">
             <h2 className="font-semibold">Seller Information</h2>
             <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-lg font-semibold">
-                {sellerName.charAt(0)}
+              <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-lg font-semibold overflow-hidden">
+                {product.seller.avatar_url ? (
+                  <Image src={product.seller.avatar_url} alt={sellerName} width={48} height={48} className="object-cover" />
+                ) : (
+                  sellerName.charAt(0)
+                )}
               </div>
               <div>
                 <p className="font-medium">{sellerName}</p>
-                {typeof product.seller === "object" && product.seller && "joinedAt" in product.seller ? (
+                {product.seller.joinedAt ? (
                   <p className="text-sm text-muted-foreground">
-                    Member since{" "}
-                    {new Date(product.seller.joinedAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                    Member since {product.seller.joinedAt.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
                   </p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Member since Aug 2023</p>
-                )}
+                ) : null}
               </div>
             </div>
 
             <Dialog>
               <DialogTrigger asChild>
-                <Button className="w-full">Contact Seller</Button>
+                <Button className="w-full" disabled={!sellerPhone}>
+                  Contact Seller
+                </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
@@ -229,7 +198,6 @@ export default function ProductPage({ params }: ProductPageProps) {
                         Call the seller
                       </Button>
                     </a>
-
                     <a
                       href={`https://wa.me/${sellerPhone.replace(/\D/g, "")}?text=${formatWhatsAppMessage()}`}
                       target="_blank"
@@ -249,27 +217,21 @@ export default function ProductPage({ params }: ProductPageProps) {
         </div>
       </div>
 
-      {/* Related Products */}
       {relatedProducts.length > 0 && (
         <div className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Similar Products</h2>
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {relatedProducts.map((relatedProduct) => (
-              <Link key={relatedProduct.id} href={`/products/${slugify(relatedProduct.title)}-${relatedProduct.id}`}>
+              <Link key={relatedProduct.id} href={`/products/${relatedProduct.id}`}>
                 <Card className="h-full overflow-hidden product-card">
                   <div className="aspect-square relative overflow-hidden">
-                    <Image
-                      src={relatedProduct.image || "/placeholder.svg"}
-                      alt={relatedProduct.title}
-                      fill
-                      className="object-cover product-image"
-                    />
+                    <Image src={relatedProduct.image} alt={relatedProduct.title} fill className="object-cover product-image" />
                   </div>
                   <CardContent className="p-4">
                     <div className="flex flex-col gap-1">
                       <h3 className="font-semibold line-clamp-1">{relatedProduct.title}</h3>
                       <p className="text-lg font-bold text-primary">{relatedProduct.price}</p>
-                      <p className="text-sm text-muted-foreground">Seller: {getSellerName(relatedProduct.seller)}</p>
+                      <p className="text-sm text-muted-foreground">Seller: {relatedProduct.seller.name}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -279,7 +241,6 @@ export default function ProductPage({ params }: ProductPageProps) {
         </div>
       )}
 
-      {/* Share Dialog */}
       <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -299,80 +260,27 @@ export default function ProductPage({ params }: ProductPageProps) {
             <div className="flex justify-center gap-4 mt-2">
               <Button
                 variant="outline"
-                className="flex items-center gap-2"
-                onClick={() => {
-                  window.open(
-                    `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`,
-                    "_blank",
-                  )
-                }}
+                onClick={() => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`, "_blank")}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5 text-[#1877F2]"
-                >
-                  <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
-                </svg>
                 Facebook
               </Button>
               <Button
                 variant="outline"
-                className="flex items-center gap-2"
-                onClick={() => {
+                onClick={() =>
                   window.open(
                     `https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out this ${product.title} for ${product.price} on MSU Joint!`)}&url=${encodeURIComponent(window.location.href)}`,
                     "_blank",
                   )
-                }}
+                }
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5 text-[#1DA1F2]"
-                >
-                  <path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"></path>
-                </svg>
                 Twitter
               </Button>
               <Button
                 variant="outline"
-                className="flex items-center gap-2"
-                onClick={() => {
-                  window.open(
-                    `https://wa.me/?text=${encodeURIComponent(`Check out this ${product.title} for ${product.price} on MSU Joint! ${window.location.href}`)}`,
-                    "_blank",
-                  )
-                }}
+                onClick={() =>
+                  window.open(`https://wa.me/?text=${encodeURIComponent(`Check out this ${product.title} for ${product.price} on MSU Joint! ${window.location.href}`)}`, "_blank")
+                }
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5 text-[#25D366]"
-                >
-                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                </svg>
                 WhatsApp
               </Button>
             </div>
@@ -380,7 +288,6 @@ export default function ProductPage({ params }: ProductPageProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Report Dialog */}
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -410,25 +317,13 @@ export default function ProductPage({ params }: ProductPageProps) {
                 <Label htmlFor="other">Other</Label>
               </div>
             </RadioGroup>
-
             {reportReason === "other" && (
               <div className="space-y-2">
                 <Label htmlFor="otherReason">Please specify:</Label>
-                <Textarea
-                  id="otherReason"
-                  placeholder="Please provide details about your report"
-                  value={otherReasonText}
-                  onChange={(e) => setOtherReasonText(e.target.value)}
-                  className="min-h-[80px]"
-                />
+                <Textarea id="otherReason" placeholder="Please provide details about your report" value={otherReasonText} onChange={(e) => setOtherReasonText(e.target.value)} className="min-h-[80px]" />
               </div>
             )}
-
-            <Button
-              className="w-full mt-2"
-              onClick={handleReportSubmit}
-              disabled={reportReason === "other" && !otherReasonText.trim()}
-            >
+            <Button className="w-full mt-2" onClick={handleReportSubmit} disabled={reportReason === "other" && !otherReasonText.trim()}>
               Submit Report
             </Button>
           </div>
@@ -437,4 +332,3 @@ export default function ProductPage({ params }: ProductPageProps) {
     </div>
   )
 }
-

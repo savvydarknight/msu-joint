@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -13,33 +13,23 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Checkbox } from "@/components/ui/checkbox"
 import { toast } from "@/components/ui/use-toast"
-import { ShoppingBag } from "lucide-react"
+import { ShoppingBag, AlertCircle } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useAuth } from "@/lib/auth/auth-context"
 
 const loginSchema = z.object({
-  email: z.string().email({
-    message: "Please enter a valid email address.",
-  }),
-  password: z.string().min(8, {
-    message: "Password must be at least 8 characters.",
-  }),
+  email: z.string().email({ message: "Please enter a valid email address." }),
+  password: z.string().min(8, { message: "Password must be at least 8 characters." }),
   rememberMe: z.boolean().optional(),
 })
 
 const registerSchema = z
   .object({
-    fullName: z.string().min(2, {
-      message: "Full name must be at least 2 characters.",
-    }),
-    email: z.string().email({
-      message: "Please enter a valid email address.",
-    }),
-    password: z.string().min(8, {
-      message: "Password must be at least 8 characters.",
-    }),
+    fullName: z.string().min(2, { message: "Full name must be at least 2 characters." }),
+    email: z.string().email({ message: "Please enter a valid email address." }),
+    password: z.string().min(8, { message: "Password must be at least 8 characters." }),
     confirmPassword: z.string(),
-    terms: z.boolean().refine((val) => val === true, {
-      message: "You must agree to the terms and conditions.",
-    }),
+    terms: z.boolean().refine((val) => val === true, { message: "You must agree to the terms and conditions." }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -47,58 +37,57 @@ const registerSchema = z
   })
 
 export default function LoginPage() {
+  const router = useRouter()
+  const { login, register, user, loading } = useAuth()
   const [isLoggingIn, setIsLoggingIn] = useState(false)
   const [isRegistering, setIsRegistering] = useState(false)
-  const router = useRouter()
+  const [error, setError] = useState("")
+  const [redirected, setRedirected] = useState(false)
+
+  useEffect(() => {
+    if (!loading && user && !redirected) {
+      setRedirected(true)
+      router.push("/")
+    }
+  }, [user, loading, redirected, router])
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
-    defaultValues: {
-      email: "",
-      password: "",
-      rememberMe: false,
-    },
+    defaultValues: { email: "", password: "", rememberMe: false },
   })
 
   const registerForm = useForm<z.infer<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
-    defaultValues: {
-      fullName: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-      terms: false,
-    },
+    defaultValues: { fullName: "", email: "", password: "", confirmPassword: "", terms: false },
   })
 
-  function onLoginSubmit(values: z.infer<typeof loginSchema>) {
+  async function onLoginSubmit(values: z.infer<typeof loginSchema>) {
     setIsLoggingIn(true)
-
-    // Simulate API call
-    setTimeout(() => {
-      console.log(values)
-      setIsLoggingIn(false)
-      toast({
-        title: "Login successful",
-        description: "Welcome back to MSU Joint!",
-      })
+    setError("")
+    const result = await login(values.email, values.password)
+    setIsLoggingIn(false)
+    if (result.success) {
+      toast({ title: "Login successful", description: "Welcome back to MSU Joint!" })
       router.push("/")
-    }, 1500)
+    } else {
+      setError(result.message || "Invalid credentials")
+    }
   }
 
-  function onRegisterSubmit(values: z.infer<typeof registerSchema>) {
+  async function onRegisterSubmit(values: z.infer<typeof registerSchema>) {
     setIsRegistering(true)
-
-    // Simulate API call
-    setTimeout(() => {
-      console.log(values)
-      setIsRegistering(false)
+    setError("")
+    const result = await register({ name: values.fullName, email: values.email, password: values.password })
+    setIsRegistering(false)
+    if (result.success) {
       toast({
         title: "Registration successful",
-        description: "Your account has been created. You can now log in.",
+        description: "Check your email to confirm your account, then log in.",
       })
       router.push("/login?tab=login")
-    }, 1500)
+    } else {
+      setError(result.message || "Registration failed. Please try again.")
+    }
   }
 
   return (
@@ -110,6 +99,13 @@ export default function LoginPage() {
             <span className="font-bold text-2xl">MSU Joint</span>
           </Link>
         </div>
+
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
         <Tabs defaultValue="login" className="space-y-6">
           <TabsList className="grid w-full grid-cols-2">
@@ -139,7 +135,6 @@ export default function LoginPage() {
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={loginForm.control}
                       name="password"
@@ -153,7 +148,6 @@ export default function LoginPage() {
                         </FormItem>
                       )}
                     />
-
                     <div className="flex items-center justify-between">
                       <FormField
                         control={loginForm.control}
@@ -161,20 +155,13 @@ export default function LoginPage() {
                         render={({ field }) => (
                           <div className="flex items-center space-x-2">
                             <Checkbox id="remember-me" checked={field.value} onCheckedChange={field.onChange} />
-                            <label
-                              htmlFor="remember-me"
-                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
+                            <label htmlFor="remember-me" className="text-sm font-medium leading-none">
                               Remember me
                             </label>
                           </div>
                         )}
                       />
-                      <Link href="/forgot-password" className="text-sm text-primary hover:underline">
-                        Forgot password?
-                      </Link>
                     </div>
-
                     <Button type="submit" className="w-full" disabled={isLoggingIn}>
                       {isLoggingIn ? "Logging in..." : "Login"}
                     </Button>
@@ -196,7 +183,7 @@ export default function LoginPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Create an account</CardTitle>
-                <CardDescription>Enter your details to create a new account</CardDescription>
+                <CardDescription>Enter your details to create a new buyer account</CardDescription>
               </CardHeader>
               <CardContent>
                 <Form {...registerForm}>
@@ -214,7 +201,6 @@ export default function LoginPage() {
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={registerForm.control}
                       name="email"
@@ -228,7 +214,6 @@ export default function LoginPage() {
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={registerForm.control}
                       name="password"
@@ -242,7 +227,6 @@ export default function LoginPage() {
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={registerForm.control}
                       name="confirmPassword"
@@ -256,7 +240,6 @@ export default function LoginPage() {
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={registerForm.control}
                       name="terms"
@@ -277,7 +260,6 @@ export default function LoginPage() {
                         </FormItem>
                       )}
                     />
-
                     <Button type="submit" className="w-full" disabled={isRegistering}>
                       {isRegistering ? "Creating account..." : "Register"}
                     </Button>
@@ -299,4 +281,3 @@ export default function LoginPage() {
     </div>
   )
 }
-

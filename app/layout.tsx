@@ -8,6 +8,7 @@ import Footer from "@/components/footer"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { ProgressBar } from "@/components/progress-bar"
+import { AuthProvider } from "@/lib/auth/auth-context"
 import "@/styles/nprogress-custom.css"
 // Add the gallery CSS import
 import "@/styles/gallery.css"
@@ -29,6 +30,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={inter.className}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+          <AuthProvider>
           <Suspense fallback={null}>
             <ProgressBar />
           </Suspense>
@@ -38,6 +40,7 @@ export default function RootLayout({
             <Footer />
           </div>
           <Toaster />
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

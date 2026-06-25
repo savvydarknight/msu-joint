@@ -1,38 +1,40 @@
+import type React from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Laptop, Smartphone, BookOpen, Home, ShoppingBag, Utensils, ArrowRight } from "lucide-react"
-import { products, categories, processProduct } from "@/data"
 import ProductSlider from "@/components/product-slider"
+import { createClient } from "@/lib/supabase/server"
+import { toViewProduct } from "@/lib/view-model"
+import type { CategoryRow, ProductRow } from "@/lib/db/types"
 
-export default function HomePage() {
-  const categoryIcons = {
-    Electronics: <Laptop className="h-6 w-6" />,
-    Phones: <Smartphone className="h-6 w-6" />,
-    Books: <BookOpen className="h-6 w-6" />,
-    Accommodation: <Home className="h-6 w-6" />,
-    Clothing: <ShoppingBag className="h-6 w-6" />,
-    Food: <Utensils className="h-6 w-6" />,
-  }
+const categoryIcons: Record<string, React.ReactNode> = {
+  Electronics: <Laptop className="h-6 w-6" />,
+  Phones: <Smartphone className="h-6 w-6" />,
+  Books: <BookOpen className="h-6 w-6" />,
+  Accommodation: <Home className="h-6 w-6" />,
+  Clothing: <ShoppingBag className="h-6 w-6" />,
+  Food: <Utensils className="h-6 w-6" />,
+}
 
-  // Process all products to ensure seller information is available
-  const processedProducts = products.map(processProduct)
+export default async function HomePage() {
+  const supabase = await createClient()
 
-  // Featured products for the slider (IDs 1, 2, 5, 6, 9, 10, 13, 15)
-  const sliderProducts = processedProducts.filter((product) =>
-    ["1", "2", "5", "6", "9", "10", "13", "15"].includes(product.id.toString()),
-  )
+  const [{ data: categoriesData }, { data: productsData }] = await Promise.all([
+    supabase.from("categories").select("*").order("id"),
+    supabase
+      .from("products")
+      .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(16),
+  ])
 
-  // Other featured products
-  const featuredProducts = processedProducts.slice(0, 8)
-
-  // Helper function to safely get seller name
-  const getSellerName = (seller: any): string => {
-    if (typeof seller === "string") return seller
-    if (seller && typeof seller === "object" && "name" in seller) return seller.name
-    return "Unknown Seller"
-  }
+  const categories: CategoryRow[] = categoriesData ?? []
+  const products = ((productsData ?? []) as ProductRow[]).map((p) => toViewProduct(p, categories))
+  const sliderProducts = products.slice(0, 8)
+  const featuredProducts = products.slice(0, 8)
 
   return (
     <div className="flex flex-col gap-12 py-8 md:py-10 transition-all duration-300">
@@ -58,7 +60,13 @@ export default function HomePage() {
           </div>
           <div className="flex justify-center">
             <div className="w-full max-w-[500px] h-[300px] md:h-[350px]">
-              <ProductSlider products={sliderProducts} />
+              {sliderProducts.length > 0 ? (
+                <ProductSlider products={sliderProducts as any} />
+              ) : (
+                <div className="flex h-full items-center justify-center text-muted-foreground">
+                  No products yet
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -72,18 +80,16 @@ export default function HomePage() {
             <p className="text-muted-foreground">Browse products by category</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
-            {categories
-              .filter((cat) => cat.slug !== "all")
-              .map((category) => (
-                <Link key={category.name} href={`/products/category/${category.slug}`}>
-                  <Card className="h-full category-card">
-                    <CardContent className="flex flex-col items-center justify-center p-6 text-center">
-                      {categoryIcons[category.name as keyof typeof categoryIcons]}
-                      <h3 className="mt-3 font-medium">{category.name}</h3>
-                    </CardContent>
-                  </Card>
-                </Link>
-              ))}
+            {categories.map((category) => (
+              <Link key={category.slug} href={`/products/category/${category.slug}`}>
+                <Card className="h-full category-card">
+                  <CardContent className="flex flex-col items-center justify-center p-6 text-center">
+                    {categoryIcons[category.name] ?? <ShoppingBag className="h-6 w-6" />}
+                    <h3 className="mt-3 font-medium">{category.name}</h3>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
@@ -104,46 +110,31 @@ export default function HomePage() {
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {featuredProducts.slice(0, 6).map((product) => (
-              <Link key={product.id} href={`/products/${product.id}`} className="block sm:hidden">
-                <Card className="h-full overflow-hidden product-card">
-                  <div className="aspect-square relative overflow-hidden">
-                    <Image
-                      src={product.image || "/placeholder.svg"}
-                      alt={product.title}
-                      fill
-                      className="object-cover product-image"
-                    />
-                  </div>
-                  <CardContent className="p-4">
-                    <h3 className="font-semibold line-clamp-1">{product.title}</h3>
-                    <p className="text-lg font-bold text-primary">{product.price}</p>
-                    <p className="text-sm text-muted-foreground">Seller: {getSellerName(product.seller)}</p>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-            {featuredProducts.map((product) => (
-              <Link key={product.id} href={`/products/${product.id}`} className="hidden sm:block">
-                <Card className="h-full overflow-hidden product-card">
-                  <div className="aspect-square relative overflow-hidden">
-                    <Image
-                      src={product.image || "/placeholder.svg"}
-                      alt={product.title}
-                      fill
-                      className="object-cover product-image"
-                    />
-                  </div>
-                  <CardContent className="p-4">
-                    <h3 className="font-semibold line-clamp-1">{product.title}</h3>
-                    <p className="text-lg font-bold text-primary">{product.price}</p>
-                    <p className="text-sm text-muted-foreground">Seller: {getSellerName(product.seller)}</p>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
+          {featuredProducts.length === 0 ? (
+            <p className="text-center text-muted-foreground py-12">No products listed yet. Check back soon!</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {featuredProducts.map((product) => (
+                <Link key={product.id} href={`/products/${product.id}`}>
+                  <Card className="h-full overflow-hidden product-card">
+                    <div className="aspect-square relative overflow-hidden">
+                      <Image
+                        src={product.image || "/placeholder.svg"}
+                        alt={product.title}
+                        fill
+                        className="object-cover product-image"
+                      />
+                    </div>
+                    <CardContent className="p-4">
+                      <h3 className="font-semibold line-clamp-1">{product.title}</h3>
+                      <p className="text-lg font-bold text-primary">{product.price}</p>
+                      <p className="text-sm text-muted-foreground">Seller: {product.seller.name}</p>
+                    </CardContent>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          )}
           <Link
             href="/products"
             className="flex sm:hidden items-center justify-center gap-1 text-sm font-medium text-primary mt-2 transition-all duration-300 hover:translate-x-1"
@@ -212,4 +203,3 @@ export default function HomePage() {
     </div>
   )
 }
-
