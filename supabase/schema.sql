@@ -22,7 +22,7 @@ create table public.profiles (
   location      text,
   bio           text,
   avatar_url    text,
-  role          text not null default 'buyer' check (role in ('buyer', 'seller', 'admin')),
+  role          text not null default 'seller' check (role in ('seller', 'admin')),
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
@@ -47,17 +47,12 @@ create trigger profiles_updated_at
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, name, username, phone, role)
+  insert into public.profiles (id, name, username, phone)
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
     coalesce(new.raw_user_meta_data->>'username', null),
-    coalesce(new.raw_user_meta_data->>'phone', null),
-    case
-      when new.raw_user_meta_data->>'role' in ('buyer', 'seller', 'admin')
-        then new.raw_user_meta_data->>'role'
-      else 'buyer'
-    end
+    coalesce(new.raw_user_meta_data->>'phone', null)
   );
   return new;
 end;
@@ -229,10 +224,7 @@ create policy "Active products are viewable by everyone"
   on public.products for select using (status = 'active' or seller_id = auth.uid());
 
 create policy "Sellers can insert their own products"
-  on public.products for insert with check (
-    auth.uid() = seller_id
-    and exists (select 1 from public.profiles where id = auth.uid() and role in ('seller', 'admin'))
-  );
+  on public.products for insert with check (auth.uid() = seller_id);
 
 create policy "Sellers can update their own products"
   on public.products for update using (auth.uid() = seller_id);
