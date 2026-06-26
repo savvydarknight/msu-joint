@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, Calendar, Share2, Flag, Phone, MessageCircle } from "lucide-react"
 import ProductImageGallery from "@/components/product-image-gallery"
+import { ProductDetailSkeleton } from "@/components/product-detail-skeleton"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { useState, useEffect } from "react"
 import { toast } from "@/components/ui/use-toast"
@@ -59,7 +60,7 @@ export default function ProductPage() {
 
   if (missing) notFound()
   if (loading || !product) {
-    return <div className="container py-12 text-center text-muted-foreground">Loading product...</div>
+    return <ProductDetailSkeleton />
   }
 
   const sellerName = product.seller.name
