@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,9 +10,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle, Check, Loader2, User as UserIcon } from "lucide-react"
+import { AlertCircle, Check, Loader2, Upload, User as UserIcon } from "lucide-react"
 import { useAuth } from "@/lib/auth/auth-context"
 import { createClient } from "@/lib/supabase/client"
+import { uploadAvatar } from "@/lib/supabase/avatar"
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -22,6 +23,9 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState("")
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [formData, setFormData] = useState({
     name: "",
@@ -65,6 +69,17 @@ export default function SettingsPage() {
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setAvatarFile(file)
+    const reader = new FileReader()
+    reader.onloadend = () => setAvatarPreview(reader.result as string)
+    reader.readAsDataURL(file)
+  }
+
+  const handleAvatarClick = () => fileInputRef.current?.click()
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user) return
@@ -72,6 +87,18 @@ export default function SettingsPage() {
     setIsSaving(true)
     setError("")
     setSuccess(false)
+
+    let avatarUrl = formData.avatar_url
+
+    if (avatarFile) {
+      try {
+        avatarUrl = await uploadAvatar(avatarFile, user.id)
+      } catch {
+        setError("Failed to upload avatar. Please try again.")
+        setIsSaving(false)
+        return
+      }
+    }
 
     const { error: updateError } = await supabase
       .from("profiles")
@@ -82,7 +109,7 @@ export default function SettingsPage() {
         whatsapp: formData.whatsapp || null,
         location: formData.location || null,
         bio: formData.bio || null,
-        avatar_url: formData.avatar_url || null,
+        avatar_url: avatarUrl || null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", user.id)
@@ -97,6 +124,7 @@ export default function SettingsPage() {
       return
     }
 
+    setAvatarFile(null)
     await refreshProfile()
     setSuccess(true)
     setIsSaving(false)
@@ -137,21 +165,29 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-col items-center space-y-4 sm:flex-row sm:space-y-0 sm:space-x-4">
-              <Avatar className="h-20 w-20">
-                <AvatarImage src={formData.avatar_url} alt={formData.name} />
+              <Avatar className="h-20 w-20 cursor-pointer" onClick={handleAvatarClick}>
+                <AvatarImage src={avatarPreview || formData.avatar_url} alt={formData.name} />
                 <AvatarFallback>
                   {formData.name ? getInitials(formData.name) : <UserIcon className="h-8 w-8" />}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex-1 space-y-2 w-full">
-                <Label htmlFor="avatar_url">Avatar URL</Label>
+              <div className="flex flex-col space-y-2">
+                <Label
+                  htmlFor="avatar-upload"
+                  className="cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2"
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  Change Photo
+                </Label>
                 <Input
-                  id="avatar_url"
-                  name="avatar_url"
-                  placeholder="https://example.com/photo.jpg"
-                  value={formData.avatar_url}
-                  onChange={handleChange}
+                  id="avatar-upload"
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  ref={fileInputRef}
+                  onChange={handleAvatarChange}
                 />
+                <p className="text-xs text-muted-foreground">JPG, PNG or GIF.</p>
               </div>
             </div>
 
