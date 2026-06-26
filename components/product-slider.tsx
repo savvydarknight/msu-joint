@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import type { Product } from "@/data"
 import Link from "next/link"
-import { slugify } from "@/utils/url-utils"
 
 interface ProductSliderProps {
   products: Product[]
@@ -134,7 +133,7 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
                     : "translate-x-full z-0"
             }`}
           >
-            <Link href={`/products/${slugify(product.title)}-${product.id}`} className="block w-full h-full">
+            <Link href={`/products/${product.id}`} className="block w-full h-full">
               <div className="relative w-full h-full aspect-[4/3] md:aspect-[16/9]">
                 <Image
                   src={typeof product.image === "string" ? product.image : "/placeholder.svg"}
