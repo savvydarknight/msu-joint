@@ -13,6 +13,7 @@ type AuthContextType = {
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>
   register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; message?: string }>
   logout: () => Promise<void>
+  refreshProfile: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -117,8 +118,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.push("/")
   }
 
+  const refreshProfile = async () => {
+    const { data: { user: authUser } } = await supabase.auth.getUser()
+    if (authUser) await loadProfile(authUser)
+  }
+
   return (
-    <AuthContext.Provider value={{ user, session, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, session, loading, login, register, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   )
