@@ -9,7 +9,6 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import type { Product } from "@/data"
-import { slugify } from "@/utils/url-utils"
 
 interface ProductCarouselProps {
   products: Product[]
@@ -123,7 +122,7 @@ export default function ProductCarousel({ products, title }: ProductCarouselProp
       >
         {products.map((product) => (
           <div key={product.id} className="carousel-item" style={{ width: `${100 / itemsToShow}%` }}>
-            <Link href={`/products/${slugify(product.title)}-${product.id}`}>
+            <Link href={`/products/${product.id}`}>
               <Card className="h-full overflow-hidden product-card">
                 <div className="aspect-square relative overflow-hidden">
                   <Image
