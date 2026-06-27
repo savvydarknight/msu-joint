@@ -71,14 +71,14 @@ export default function Header() {
           MSU Joint
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 relative z-10">
           <form onSubmit={handleSearch} className="flex items-center">
             {isSearchOpen ? (
               <div className="flex items-center">
                 <Input
                   type="search"
                   placeholder="Search products..."
-                  className="w-[150px] md:w-[200px] lg:w-[300px] transition-all duration-300"
+                  className="relative z-10 w-[150px] md:w-[200px] lg:w-[300px] transition-all duration-300 focus-visible:ring-0 focus-visible:ring-offset-0"
                   autoFocus
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
