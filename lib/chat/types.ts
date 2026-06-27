@@ -29,6 +29,14 @@ export interface MessageRow {
   attachment_name: string | null
   read_at: string | null
   created_at: string
+  reply_to_message_id: string | null
+}
+
+export interface ReplyPreview {
+  id: string
+  sender_id: string
+  body: string | null
+  attachment_type: "image" | "video" | "file" | null
 }
 
 export interface ConversationListItem {
