@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { joinPresence } from "@/lib/chat/presence"
 import type { Session, User } from "@supabase/supabase-js"
 import type { BuyerProfile } from "@/lib/db/types"
 
@@ -76,6 +77,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => subscription.unsubscribe()
   }, [])
+
+  // Heartbeat: keep last_seen_at fresh while signed in and the tab is
+  // active, so other participants can show "Online" / "Last seen Xm ago".
+  useEffect(() => {
+    if (!user) return
+
+    const ping = () => {
+      supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", user.id)
+    }
+
+    ping()
+    const interval = setInterval(ping, 60_000)
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") ping()
+    }
+    document.addEventListener("visibilitychange", onVisible)
+
+    const leavePresence = joinPresence(user.id)
+
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener("visibilitychange", onVisible)
+      leavePresence()
+    }
+  }, [user?.id])
 
   const login = async (email: string, password: string) => {
     setLoading(true)
