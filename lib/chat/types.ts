@@ -1,0 +1,40 @@
+export interface ChatParticipant {
+  id: string
+  name: string
+  avatar_url?: string
+}
+
+export interface ConversationRow {
+  id: string
+  product_id: string | null
+  buyer_id: string
+  seller_id: string
+  last_message_at: string
+  buyer_deleted_at: string | null
+  seller_deleted_at: string | null
+  created_at: string
+  buyer?: ChatParticipant
+  seller?: ChatParticipant
+  product?: { id: string; title: string; image_url?: string } | null
+}
+
+export interface MessageRow {
+  id: string
+  conversation_id: string
+  sender_id: string
+  body: string | null
+  attachment_url: string | null
+  attachment_type: "image" | "video" | "file" | null
+  attachment_name: string | null
+  read_at: string | null
+  created_at: string
+}
+
+export interface ConversationListItem {
+  id: string
+  otherParticipant: ChatParticipant
+  product: { id: string; title: string; image_url?: string } | null
+  lastMessageAt: string
+  lastMessagePreview: string
+  unread: boolean
+}
