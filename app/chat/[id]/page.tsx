@@ -35,6 +35,10 @@ function formatTime(date: string) {
 
 const TRUNCATE_LENGTH = 280
 const MAX_MESSAGE_LENGTH = 2000
+const MAX_IMAGE_SIZE = 1 * 1024 * 1024 // 1MB
+const MAX_IMAGES_PER_SEND = 7
+const MAX_FILE_SIZE = 4 * 1024 * 1024 // 4MB
+const MAX_FILES_PER_SEND = 3
 
 function MessageBody({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false)
@@ -71,7 +75,7 @@ function MessageBody({ text }: { text: string }) {
   )
 }
 
-export default function SellerChatThreadPage() {
+export default function ChatThreadPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const { user, loading } = useAuth()
@@ -82,14 +86,18 @@ export default function SellerChatThreadPage() {
   const [notFoundOrDenied, setNotFoundOrDenied] = useState(false)
   const [draft, setDraft] = useState("")
   const [isSending, setIsSending] = useState(false)
-  const [pendingFile, setPendingFile] = useState<File | null>(null)
-  const [pendingPreview, setPendingPreview] = useState<string | null>(null)
+  const [pendingFiles, setPendingFiles] = useState<File[]>([])
+  const [pendingPreviews, setPendingPreviews] = useState<Record<string, string>>({})
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const [attachMenuOpen, setAttachMenuOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (!loading && !user) router.push("/login")
+  }, [loading, user, router])
 
   useEffect(() => {
     let active = true
@@ -171,57 +179,125 @@ export default function SellerChatThreadPage() {
     if (distanceFromBottom < 150) {
       container.scrollTo({ top: container.scrollHeight, behavior: "smooth" })
     }
-  }, [messages, pendingPreview])
+  }, [messages, pendingFiles])
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.size > 25 * 1024 * 1024) {
-      toast({ title: "File too large", description: "Max attachment size is 25MB.", variant: "destructive" })
-      return
+    const files = Array.from(e.target.files ?? [])
+    if (files.length === 0) return
+
+    const existingImages = pendingFiles.filter((f) => f.type.startsWith("image/")).length
+    const existingOther = pendingFiles.length - existingImages
+
+    const accepted: File[] = []
+    let imageCount = existingImages
+    let otherCount = existingOther
+    let rejectedForSize = false
+    let rejectedForCount = false
+
+    for (const file of files) {
+      const isImage = file.type.startsWith("image/")
+      if (isImage) {
+        if (file.size > MAX_IMAGE_SIZE) {
+          rejectedForSize = true
+          continue
+        }
+        if (imageCount >= MAX_IMAGES_PER_SEND) {
+          rejectedForCount = true
+          continue
+        }
+        imageCount++
+      } else {
+        if (file.size > MAX_FILE_SIZE) {
+          rejectedForSize = true
+          continue
+        }
+        if (otherCount >= MAX_FILES_PER_SEND) {
+          rejectedForCount = true
+          continue
+        }
+        otherCount++
+      }
+      accepted.push(file)
     }
-    setPendingFile(file)
-    if (file.type.startsWith("image/")) {
-      const reader = new FileReader()
-      reader.onloadend = () => setPendingPreview(reader.result as string)
-      reader.readAsDataURL(file)
-    } else {
-      setPendingPreview(null)
+
+    if (rejectedForSize) {
+      toast({
+        title: "Some files were too large",
+        description: `Photos are capped at 1MB each, other files at 4MB each.`,
+        variant: "destructive",
+      })
     }
+    if (rejectedForCount) {
+      toast({
+        title: "Attachment limit reached",
+        description: `You can send up to ${MAX_IMAGES_PER_SEND} photos or ${MAX_FILES_PER_SEND} other files per message.`,
+        variant: "destructive",
+      })
+    }
+
+    if (accepted.length === 0) return
+
+    setPendingFiles((prev) => [...prev, ...accepted])
+
+    accepted.forEach((file) => {
+      if (file.type.startsWith("image/")) {
+        const reader = new FileReader()
+        reader.onloadend = () => {
+          setPendingPreviews((prev) => ({ ...prev, [file.name + file.size]: reader.result as string }))
+        }
+        reader.readAsDataURL(file)
+      }
+    })
   }
 
-  const clearPendingFile = () => {
-    setPendingFile(null)
-    setPendingPreview(null)
+  const removePendingFile = (file: File) => {
+    setPendingFiles((prev) => prev.filter((f) => f !== file))
+    setPendingPreviews((prev) => {
+      const next = { ...prev }
+      delete next[file.name + file.size]
+      return next
+    })
+  }
+
+  const clearPendingFiles = () => {
+    setPendingFiles([])
+    setPendingPreviews({})
     if (fileInputRef.current) fileInputRef.current.value = ""
+    if (photoInputRef.current) photoInputRef.current.value = ""
   }
 
   const handleSend = useCallback(async () => {
     if (!user || !conversation) return
-    if (!draft.trim() && !pendingFile) return
+    if (!draft.trim() && pendingFiles.length === 0) return
     if (draft.length > MAX_MESSAGE_LENGTH) return
 
     setIsSending(true)
     try {
-      let attachment: { url: string; type: "image" | "video" | "file"; name: string } | undefined
-
-      if (pendingFile) {
-        attachment = await uploadChatAttachment(pendingFile, conversation.id, user.id)
+      if (pendingFiles.length === 0) {
+        const { error } = await sendMessage({
+          conversationId: conversation.id,
+          senderId: user.id,
+          body: draft.trim(),
+        })
+        if (error) throw new Error(error.message)
+      } else {
+        for (let i = 0; i < pendingFiles.length; i++) {
+          const file = pendingFiles[i]
+          const attachment = await uploadChatAttachment(file, conversation.id, user.id)
+          const { error } = await sendMessage({
+            conversationId: conversation.id,
+            senderId: user.id,
+            body: i === 0 ? draft.trim() || undefined : undefined,
+            attachmentUrl: attachment.url,
+            attachmentType: attachment.type,
+            attachmentName: attachment.name,
+          })
+          if (error) throw new Error(error.message)
+        }
       }
 
-      const { error } = await sendMessage({
-        conversationId: conversation.id,
-        senderId: user.id,
-        body: draft.trim() || undefined,
-        attachmentUrl: attachment?.url,
-        attachmentType: attachment?.type,
-        attachmentName: attachment?.name,
-      })
-
-      if (error) throw new Error(error.message)
-
       setDraft("")
-      clearPendingFile()
+      clearPendingFiles()
     } catch (err) {
       toast({
         title: "Couldn't send message",
@@ -231,10 +307,11 @@ export default function SellerChatThreadPage() {
     } finally {
       setIsSending(false)
     }
-  }, [user, conversation, draft, pendingFile])
+  }, [user, conversation, draft, pendingFiles])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    const isEnter = e.key === "Enter" || e.keyCode === 13
+    if (isEnter && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       handleSend()
     }
@@ -242,7 +319,7 @@ export default function SellerChatThreadPage() {
 
   if (loading || !user || isLoading) {
     return (
-      <div className="flex h-[60vh] items-center justify-center">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     )
@@ -250,11 +327,11 @@ export default function SellerChatThreadPage() {
 
   if (notFoundOrDenied || !conversation) {
     return (
-      <div className="flex h-[60vh] flex-col items-center justify-center gap-3 text-center px-6">
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center px-6">
         <p className="text-lg font-medium">Conversation not found</p>
         <p className="text-sm text-muted-foreground">It may have been deleted, or you don't have access to it.</p>
         <Button asChild variant="outline" className="mt-2">
-          <Link href="/dashboard/chats">Back to Chats</Link>
+          <Link href="/chats">Back to Chats</Link>
         </Button>
       </div>
     )
@@ -264,9 +341,9 @@ export default function SellerChatThreadPage() {
   const other = isBuyer ? conversation.seller : conversation.buyer
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-4.5rem)] md:h-screen">
+    <div className="flex flex-col h-[calc(100dvh-4rem)]">
       <div className="flex items-center gap-3 border-b px-4 py-3 shrink-0">
-        <Button variant="ghost" size="icon" onClick={() => router.push("/dashboard/chats")} aria-label="Back">
+        <Button variant="ghost" size="icon" onClick={() => router.push("/chats")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <Avatar className="h-9 w-9">
@@ -274,68 +351,73 @@ export default function SellerChatThreadPage() {
           <AvatarFallback>{getInitials(other?.name || "")}</AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <p className="font-medium truncate">{other?.name || "Buyer"}</p>
+          <p className="font-medium truncate">{other?.name || "User"}</p>
           {conversation.product && (
-            <p className="text-xs text-muted-foreground truncate">Re: {conversation.product.title}</p>
+            <Link
+              href={`/products/${conversation.product.id}`}
+              className="text-xs text-muted-foreground hover:text-primary truncate block"
+            >
+              Re: {conversation.product.title}
+            </Link>
           )}
         </div>
       </div>
 
       <div className="relative flex-1 overflow-hidden">
-        <div ref={scrollRef} className="h-full overflow-y-auto px-4 py-4 space-y-3">
+        <div ref={scrollRef} className="chat-scroll h-full overflow-y-auto px-4 py-4 space-y-3">
           {messages.length === 0 && (
             <p className="text-center text-sm text-muted-foreground py-10">
-              No messages yet. Replies show up here as buyers write in.
+              Say hello and ask about {conversation.product?.title || "the item"}
             </p>
           )}
 
           {messages.map((message) => {
             const isMine = message.sender_id === user.id
-            return (
-              <div key={message.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
+          return (
+            <div key={message.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
+              <div
+                className={`max-w-[75%] rounded-2xl px-3 py-2 ${
+                  isMine ? "bg-primary/15 text-foreground" : "bg-muted/60 text-foreground"
+                }`}
+              >
+                {message.attachment_url && message.attachment_type === "image" && (
+                  <a href={message.attachment_url} target="_blank" rel="noopener noreferrer">
+                    <Image
+                      src={message.attachment_url}
+                      alt={message.attachment_name || "Image"}
+                      width={240}
+                      height={240}
+                      className="rounded-lg mb-1 object-cover max-h-60 w-auto"
+                    />
+                  </a>
+                )}
+                {message.attachment_url && message.attachment_type === "video" && (
+                  <video src={message.attachment_url} controls className="rounded-lg mb-1 max-h-60 max-w-full" />
+                )}
+                {message.attachment_url && message.attachment_type === "file" && (
+                  <a
+                    href={message.attachment_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 rounded-lg p-2 mb-1 bg-background/60"
+                  >
+                    <FileText className="h-4 w-4 shrink-0" />
+                    <span className="text-sm truncate">{message.attachment_name || "File"}</span>
+                  </a>
+                )}
+                {message.body && <MessageBody text={message.body} />}
                 <div
-                  className={`max-w-[75%] rounded-2xl px-3 py-2 ${
-                    isMine ? "bg-primary/15 text-foreground" : "bg-muted/60 text-foreground"
+                  className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
+                    isMine ? "justify-end" : ""
                   }`}
                 >
-                  {message.attachment_url && message.attachment_type === "image" && (
-                    <a href={message.attachment_url} target="_blank" rel="noopener noreferrer">
-                      <Image
-                        src={message.attachment_url}
-                        alt={message.attachment_name || "Image"}
-                        width={240}
-                        height={240}
-                        className="rounded-lg mb-1 object-cover max-h-60 w-auto"
-                      />
-                    </a>
-                  )}
-                  {message.attachment_url && message.attachment_type === "video" && (
-                    <video src={message.attachment_url} controls className="rounded-lg mb-1 max-h-60 max-w-full" />
-                  )}
-                  {message.attachment_url && message.attachment_type === "file" && (
-                    <a
-                      href={message.attachment_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 rounded-lg p-2 mb-1 bg-background/60"
-                    >
-                      <FileText className="h-4 w-4 shrink-0" />
-                      <span className="text-sm truncate">{message.attachment_name || "File"}</span>
-                    </a>
-                  )}
-                  {message.body && <MessageBody text={message.body} />}
-                  <div
-                    className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
-                      isMine ? "justify-end" : ""
-                    }`}
-                  >
-                    <span>{formatTime(message.created_at)}</span>
-                    {isMine && (message.read_at ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
-                  </div>
+                  <span>{formatTime(message.created_at)}</span>
+                  {isMine && (message.read_at ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
                 </div>
               </div>
-            )
-          })}
+            </div>
+          )
+        })}
         </div>
 
         {showScrollToBottom && (
@@ -352,29 +434,52 @@ export default function SellerChatThreadPage() {
       </div>
 
       <div className="p-3 shrink-0">
-        {pendingFile && (
-          <div className="flex items-center gap-2 mb-2 rounded-lg border bg-muted/50 p-2 max-w-2xl mx-auto">
-            {pendingPreview ? (
-              <Image src={pendingPreview} alt="Preview" width={40} height={40} className="rounded object-cover h-10 w-10" />
-            ) : (
-              <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
-            )}
-            <span className="text-sm truncate flex-1">{pendingFile.name}</span>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={clearPendingFile}>
-              <X className="h-4 w-4" />
-            </Button>
+        {pendingFiles.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-2 max-w-2xl mx-auto">
+            {pendingFiles.map((file) => {
+              const preview = pendingPreviews[file.name + file.size]
+              return (
+                <div
+                  key={file.name + file.size}
+                  className="flex items-center gap-2 rounded-lg border bg-muted/50 p-2 max-w-[200px]"
+                >
+                  {preview ? (
+                    <Image src={preview} alt="Preview" width={32} height={32} className="rounded object-cover h-8 w-8 shrink-0" />
+                  ) : (
+                    <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
+                  )}
+                  <span className="text-sm truncate flex-1">{file.name}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 shrink-0"
+                    onClick={() => removePendingFile(file)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )
+            })}
           </div>
         )}
 
-        <div className="flex flex-col gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-3 py-2.5 focus-within:border-ring transition-colors">
+        <div className="flex flex-col gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-3 py-1 focus-within:border-ring transition-colors">
           <input
             ref={fileInputRef}
             type="file"
             accept="image/*,video/*,.pdf,.doc,.docx"
+            multiple
             className="hidden"
             onChange={handleFileSelect}
           />
-          <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={handleFileSelect}
+          />
 
           <Textarea
             ref={textareaRef}
@@ -384,7 +489,7 @@ export default function SellerChatThreadPage() {
             placeholder="Type a message..."
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
-            className="resize-none min-h-[36px] max-h-32 bg-transparent px-1 py-1.5 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="resize-none min-h-[29px] max-h-32 bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{ border: "none", outline: "none", boxShadow: "none" }}
           />
           {draft.length > MAX_MESSAGE_LENGTH - 200 && (
@@ -435,7 +540,7 @@ export default function SellerChatThreadPage() {
               size="icon"
               className="shrink-0 h-9 w-9 rounded-full"
               onClick={handleSend}
-              disabled={isSending || (!draft.trim() && !pendingFile)}
+              disabled={isSending || (!draft.trim() && pendingFiles.length === 0)}
               aria-label="Send message"
             >
               {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
