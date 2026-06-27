@@ -14,6 +14,7 @@ import {
   subscribeToConversationMessages,
 } from "@/lib/chat/api"
 import { uploadChatAttachment } from "@/lib/chat/attachments"
+import { subscribeToOnlineUsers } from "@/lib/chat/presence"
 import type { ConversationRow, MessageRow } from "@/lib/chat/types"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -31,6 +32,20 @@ function getInitials(name: string) {
 
 function formatTime(date: string) {
   return new Date(date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+}
+
+function formatLastSeen(lastSeenAt: string | null | undefined) {
+  if (!lastSeenAt) return null
+  const diffMs = Date.now() - new Date(lastSeenAt).getTime()
+  const diffMin = Math.floor(diffMs / 60000)
+
+  if (diffMin < 1) return "Last seen just now"
+  if (diffMin < 60) return `Last seen ${diffMin}m ago`
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return `Last seen ${diffHour}h ago`
+  const diffDay = Math.floor(diffHour / 24)
+  if (diffDay < 7) return `Last seen ${diffDay}d ago`
+  return `Last seen ${new Date(lastSeenAt).toLocaleDateString()}`
 }
 
 const TRUNCATE_LENGTH = 280
@@ -136,6 +151,12 @@ export default function ChatThreadPage() {
 
   const isInitialScrollRef = useRef(true)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
+  const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    const unsubscribe = subscribeToOnlineUsers(setOnlineUsers)
+    return unsubscribe
+  }, [])
 
   useEffect(() => {
     const container = scrollRef.current
@@ -346,12 +367,24 @@ export default function ChatThreadPage() {
         <Button variant="ghost" size="icon" onClick={() => router.push("/chats")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <Avatar className="h-9 w-9">
-          <AvatarImage src={other?.avatar_url} alt={other?.name} />
-          <AvatarFallback>{getInitials(other?.name || "")}</AvatarFallback>
-        </Avatar>
+        <div className="relative">
+          <Avatar className="h-9 w-9">
+            <AvatarImage src={other?.avatar_url} alt={other?.name} />
+            <AvatarFallback>{getInitials(other?.name || "")}</AvatarFallback>
+          </Avatar>
+          {other && onlineUsers.has(other.id) && (
+            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-background" />
+          )}
+        </div>
         <div className="min-w-0">
           <p className="font-medium truncate">{other?.name || "User"}</p>
+          <p className="text-xs text-muted-foreground truncate">
+            {other && onlineUsers.has(other.id) ? (
+              <span className="text-green-600 dark:text-green-400">Online</span>
+            ) : (
+              formatLastSeen(other?.last_seen_at) || " "
+            )}
+          </p>
           {conversation.product && (
             <Link
               href={`/products/${conversation.product.id}`}
