@@ -145,12 +145,20 @@ function SwipeableMessage({
       style={{ touchAction: "pan-y" }}
     >
       <div
-        className="flex items-center justify-center text-muted-foreground shrink-0 transition-opacity"
-        style={{ width: dragX, opacity: dragX / SWIPE_THRESHOLD }}
+        className="absolute left-0 flex items-center justify-center text-muted-foreground transition-opacity"
+        style={{ opacity: dragX / SWIPE_THRESHOLD }}
       >
         <Reply className="h-4 w-4" />
       </div>
-      <div className={`flex-1 flex ${isMine ? "justify-end" : "justify-start"}`}>{children}</div>
+      <div
+        className={`flex w-full ${isMine ? "justify-end" : "justify-start"}`}
+        style={{
+          transform: `translateX(${dragX}px)`,
+          transition: dragX === 0 ? "transform 150ms ease-out" : "none",
+        }}
+      >
+        {children}
+      </div>
     </div>
   )
 }
