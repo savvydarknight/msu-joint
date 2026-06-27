@@ -19,7 +19,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 function getInitials(name: string) {
@@ -93,6 +93,24 @@ export default function ChatThreadPage() {
   }, [params.id, user])
 
   const isInitialScrollRef = useRef(true)
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false)
+
+  useEffect(() => {
+    const container = scrollRef.current
+    if (!container) return
+
+    const handleScroll = () => {
+      const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight
+      setShowScrollToBottom(distanceFromBottom > 200)
+    }
+
+    container.addEventListener("scroll", handleScroll)
+    return () => container.removeEventListener("scroll", handleScroll)
+  }, [])
+
+  const scrollToBottomSmooth = () => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
+  }
 
   useEffect(() => {
     const container = scrollRef.current
@@ -225,20 +243,21 @@ export default function ChatThreadPage() {
         </div>
       </div>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
-        {messages.length === 0 && (
-          <p className="text-center text-sm text-muted-foreground py-10">
-            Say hello and ask about {conversation.product?.title || "the item"}
-          </p>
-        )}
+      <div className="relative flex-1 overflow-hidden">
+        <div ref={scrollRef} className="h-full overflow-y-auto px-4 py-4 space-y-3">
+          {messages.length === 0 && (
+            <p className="text-center text-sm text-muted-foreground py-10">
+              Say hello and ask about {conversation.product?.title || "the item"}
+            </p>
+          )}
 
-        {messages.map((message) => {
-          const isMine = message.sender_id === user.id
+          {messages.map((message) => {
+            const isMine = message.sender_id === user.id
           return (
             <div key={message.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
               <div
                 className={`max-w-[75%] rounded-2xl px-3 py-2 ${
-                  isMine ? "bg-primary text-primary-foreground" : "bg-muted"
+                  isMine ? "bg-primary/15 text-foreground" : "bg-muted/60 text-foreground"
                 }`}
               >
                 {message.attachment_url && message.attachment_type === "image" && (
@@ -260,9 +279,7 @@ export default function ChatThreadPage() {
                     href={message.attachment_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`flex items-center gap-2 rounded-lg p-2 mb-1 ${
-                      isMine ? "bg-primary-foreground/10" : "bg-background"
-                    }`}
+                    className="flex items-center gap-2 rounded-lg p-2 mb-1 bg-background/60"
                   >
                     <FileText className="h-4 w-4 shrink-0" />
                     <span className="text-sm truncate">{message.attachment_name || "File"}</span>
@@ -270,8 +287,8 @@ export default function ChatThreadPage() {
                 )}
                 {message.body && <p className="text-sm whitespace-pre-wrap break-words">{message.body}</p>}
                 <div
-                  className={`flex items-center gap-1 mt-1 text-[10px] ${
-                    isMine ? "text-primary-foreground/70 justify-end" : "text-muted-foreground"
+                  className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
+                    isMine ? "justify-end" : ""
                   }`}
                 >
                   <span>{formatTime(message.created_at)}</span>
@@ -281,6 +298,19 @@ export default function ChatThreadPage() {
             </div>
           )
         })}
+        </div>
+
+        {showScrollToBottom && (
+          <Button
+            size="icon"
+            variant="secondary"
+            onClick={scrollToBottomSmooth}
+            className="absolute bottom-4 right-4 h-9 w-9 rounded-full shadow-md border"
+            aria-label="Scroll to latest messages"
+          >
+            <ChevronDown className="h-4 w-4" />
+          </Button>
+        )}
       </div>
 
       <div className="p-3 shrink-0">
@@ -298,7 +328,7 @@ export default function ChatThreadPage() {
           </div>
         )}
 
-        <div className="flex flex-col gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-3 py-2 focus-within:border-ring transition-colors">
+        <div className="flex flex-col gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-3 py-1 focus-within:border-ring transition-colors">
           <input
             ref={fileInputRef}
             type="file"
