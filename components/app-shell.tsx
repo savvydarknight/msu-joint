@@ -7,11 +7,13 @@ import Footer from "@/components/footer"
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const isChatThread = pathname?.startsWith("/chat/")
+  const isChatList = pathname === "/chats"
+  const hideFooter = isChatThread || isChatList
 
   return (
     <>
       <main className={isChatThread ? "flex-1 px-0 overflow-hidden" : "flex-1 px-0 sm:px-6 md:px-0"}>{children}</main>
-      {!isChatThread && <Footer />}
+      {!hideFooter && <Footer />}
     </>
   )
 }
