@@ -3,8 +3,8 @@ import type { ConversationRow, MessageRow, ConversationListItem } from "@/lib/ch
 
 const CONVERSATION_SELECT = `
   id, product_id, buyer_id, seller_id, last_message_at, buyer_deleted_at, seller_deleted_at, created_at,
-  buyer:buyer_id(id, name, avatar_url),
-  seller:seller_id(id, name, avatar_url),
+  buyer:buyer_id(id, name, avatar_url, last_seen_at),
+  seller:seller_id(id, name, avatar_url, last_seen_at),
   product:product_id(id, title, image_url)
 `
 
