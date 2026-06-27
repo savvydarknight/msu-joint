@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth/auth-context"
 import { listConversations, deleteConversationForUser, subscribeToUserConversations } from "@/lib/chat/api"
+import { subscribeToOnlineUsers } from "@/lib/chat/presence"
 import type { ConversationListItem } from "@/lib/chat/types"
 import { formatRelativeTime } from "@/utils/date-utils"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
@@ -35,6 +36,12 @@ export default function ChatsPage() {
   const [conversations, setConversations] = useState<ConversationListItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState<ConversationListItem | null>(null)
+  const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    const unsubscribe = subscribeToOnlineUsers(setOnlineUsers)
+    return unsubscribe
+  }, [])
   const [isDeleting, setIsDeleting] = useState(false)
 
   const refresh = useCallback(async () => {
@@ -109,13 +116,18 @@ export default function ChatsPage() {
               className="group flex items-center gap-3 py-3 transition-colors hover:bg-accent/50 rounded-md px-2 -mx-2"
             >
               <Link href={`/chat/${conversation.id}`} className="flex items-center gap-3 flex-1 min-w-0">
-                <Avatar className="h-12 w-12 shrink-0">
-                  <AvatarImage
-                    src={conversation.otherParticipant?.avatar_url}
-                    alt={conversation.otherParticipant?.name}
-                  />
-                  <AvatarFallback>{getInitials(conversation.otherParticipant?.name || "")}</AvatarFallback>
-                </Avatar>
+                <div className="relative shrink-0">
+                  <Avatar className="h-12 w-12">
+                    <AvatarImage
+                      src={conversation.otherParticipant?.avatar_url}
+                      alt={conversation.otherParticipant?.name}
+                    />
+                    <AvatarFallback>{getInitials(conversation.otherParticipant?.name || "")}</AvatarFallback>
+                  </Avatar>
+                  {conversation.otherParticipant && onlineUsers.has(conversation.otherParticipant.id) && (
+                    <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 ring-2 ring-background" />
+                  )}
+                </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className={`truncate ${conversation.unread ? "font-semibold" : "font-medium"}`}>
