@@ -10,7 +10,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <main className={isChatThread ? "flex-1 px-0" : "flex-1 px-0 sm:px-6 md:px-0"}>{children}</main>
+      <main className={isChatThread ? "flex-1 px-0 overflow-hidden" : "flex-1 px-0 sm:px-6 md:px-0"}>{children}</main>
       {!isChatThread && <Footer />}
     </>
   )
