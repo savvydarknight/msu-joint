@@ -1,0 +1,319 @@
+"use client"
+
+import type React from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
+import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
+import Image from "next/image"
+import { useAuth } from "@/lib/auth/auth-context"
+import {
+  getConversation,
+  getMessages,
+  sendMessage,
+  markMessagesRead,
+  subscribeToConversationMessages,
+} from "@/lib/chat/api"
+import { uploadChatAttachment } from "@/lib/chat/attachments"
+import type { ConversationRow, MessageRow } from "@/lib/chat/types"
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/use-toast"
+import { ArrowLeft, Send, Paperclip, Loader2, FileText, X, Check, CheckCheck } from "lucide-react"
+
+function getInitials(name: string) {
+  if (!name) return "U"
+  const parts = name.trim().split(" ")
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase()
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
+}
+
+function formatTime(date: string) {
+  return new Date(date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+}
+
+export default function ChatThreadPage() {
+  const params = useParams<{ id: string }>()
+  const router = useRouter()
+  const { user, loading } = useAuth()
+
+  const [conversation, setConversation] = useState<ConversationRow | null>(null)
+  const [messages, setMessages] = useState<MessageRow[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [notFoundOrDenied, setNotFoundOrDenied] = useState(false)
+  const [draft, setDraft] = useState("")
+  const [isSending, setIsSending] = useState(false)
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [pendingPreview, setPendingPreview] = useState<string | null>(null)
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (!loading && !user) router.push("/login")
+  }, [loading, user, router])
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      if (!user) return
+      const { data: convo, error } = await getConversation(params.id)
+      if (!active) return
+      if (error || !convo || (convo.buyer_id !== user.id && convo.seller_id !== user.id)) {
+        setNotFoundOrDenied(true)
+        setIsLoading(false)
+        return
+      }
+      setConversation(convo)
+
+      const { data: msgs } = await getMessages(params.id)
+      if (!active) return
+      setMessages(msgs)
+      setIsLoading(false)
+      markMessagesRead(params.id, user.id)
+    }
+    load()
+    return () => {
+      active = false
+    }
+  }, [params.id, user])
+
+  useEffect(() => {
+    const unsubscribe = subscribeToConversationMessages(params.id, (message) => {
+      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]))
+      if (user && message.sender_id !== user.id) {
+        markMessagesRead(params.id, user.id)
+      }
+    })
+    return unsubscribe
+  }, [params.id, user])
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
+  }, [messages, pendingPreview])
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 25 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Max attachment size is 25MB.", variant: "destructive" })
+      return
+    }
+    setPendingFile(file)
+    if (file.type.startsWith("image/")) {
+      const reader = new FileReader()
+      reader.onloadend = () => setPendingPreview(reader.result as string)
+      reader.readAsDataURL(file)
+    } else {
+      setPendingPreview(null)
+    }
+  }
+
+  const clearPendingFile = () => {
+    setPendingFile(null)
+    setPendingPreview(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  const handleSend = useCallback(async () => {
+    if (!user || !conversation) return
+    if (!draft.trim() && !pendingFile) return
+
+    setIsSending(true)
+    try {
+      let attachment: { url: string; type: "image" | "video" | "file"; name: string } | undefined
+
+      if (pendingFile) {
+        attachment = await uploadChatAttachment(pendingFile, conversation.id, user.id)
+      }
+
+      const { error } = await sendMessage({
+        conversationId: conversation.id,
+        senderId: user.id,
+        body: draft.trim() || undefined,
+        attachmentUrl: attachment?.url,
+        attachmentType: attachment?.type,
+        attachmentName: attachment?.name,
+      })
+
+      if (error) throw new Error(error.message)
+
+      setDraft("")
+      clearPendingFile()
+    } catch (err) {
+      toast({
+        title: "Couldn't send message",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSending(false)
+    }
+  }, [user, conversation, draft, pendingFile])
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault()
+      handleSend()
+    }
+  }
+
+  if (loading || !user || isLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  if (notFoundOrDenied || !conversation) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center px-6">
+        <p className="text-lg font-medium">Conversation not found</p>
+        <p className="text-sm text-muted-foreground">It may have been deleted, or you don't have access to it.</p>
+        <Button asChild variant="outline" className="mt-2">
+          <Link href="/chats">Back to Chats</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  const isBuyer = conversation.buyer_id === user.id
+  const other = isBuyer ? conversation.seller : conversation.buyer
+
+  return (
+    <div className="flex flex-col h-[calc(100vh-4rem)]">
+      <div className="flex items-center gap-3 border-b px-4 py-3 shrink-0">
+        <Button variant="ghost" size="icon" onClick={() => router.push("/chats")} aria-label="Back">
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <Avatar className="h-9 w-9">
+          <AvatarImage src={other?.avatar_url} alt={other?.name} />
+          <AvatarFallback>{getInitials(other?.name || "")}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0">
+          <p className="font-medium truncate">{other?.name || "User"}</p>
+          {conversation.product && (
+            <Link
+              href={`/products/${conversation.product.id}`}
+              className="text-xs text-muted-foreground hover:text-primary truncate block"
+            >
+              Re: {conversation.product.title}
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+        {messages.length === 0 && (
+          <p className="text-center text-sm text-muted-foreground py-10">
+            Say hello and ask about {conversation.product?.title || "the item"}
+          </p>
+        )}
+
+        {messages.map((message) => {
+          const isMine = message.sender_id === user.id
+          return (
+            <div key={message.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
+              <div
+                className={`max-w-[75%] rounded-2xl px-3 py-2 ${
+                  isMine ? "bg-primary text-primary-foreground" : "bg-muted"
+                }`}
+              >
+                {message.attachment_url && message.attachment_type === "image" && (
+                  <a href={message.attachment_url} target="_blank" rel="noopener noreferrer">
+                    <Image
+                      src={message.attachment_url}
+                      alt={message.attachment_name || "Image"}
+                      width={240}
+                      height={240}
+                      className="rounded-lg mb-1 object-cover max-h-60 w-auto"
+                    />
+                  </a>
+                )}
+                {message.attachment_url && message.attachment_type === "video" && (
+                  <video src={message.attachment_url} controls className="rounded-lg mb-1 max-h-60 max-w-full" />
+                )}
+                {message.attachment_url && message.attachment_type === "file" && (
+                  <a
+                    href={message.attachment_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`flex items-center gap-2 rounded-lg p-2 mb-1 ${
+                      isMine ? "bg-primary-foreground/10" : "bg-background"
+                    }`}
+                  >
+                    <FileText className="h-4 w-4 shrink-0" />
+                    <span className="text-sm truncate">{message.attachment_name || "File"}</span>
+                  </a>
+                )}
+                {message.body && <p className="text-sm whitespace-pre-wrap break-words">{message.body}</p>}
+                <div
+                  className={`flex items-center gap-1 mt-1 text-[10px] ${
+                    isMine ? "text-primary-foreground/70 justify-end" : "text-muted-foreground"
+                  }`}
+                >
+                  <span>{formatTime(message.created_at)}</span>
+                  {isMine && (message.read_at ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="border-t p-3 shrink-0">
+        {pendingFile && (
+          <div className="flex items-center gap-2 mb-2 rounded-lg border bg-muted/50 p-2">
+            {pendingPreview ? (
+              <Image src={pendingPreview} alt="Preview" width={40} height={40} className="rounded object-cover h-10 w-10" />
+            ) : (
+              <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
+            )}
+            <span className="text-sm truncate flex-1">{pendingFile.name}</span>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={clearPendingFile}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+        <div className="flex items-end gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*,video/*,.pdf,.doc,.docx"
+            className="hidden"
+            onChange={handleFileSelect}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Attach file"
+          >
+            <Paperclip className="h-5 w-5" />
+          </Button>
+          <Textarea
+            ref={textareaRef}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Type a message..."
+            rows={1}
+            className="resize-none min-h-[40px] max-h-32"
+          />
+          <Button
+            size="icon"
+            className="shrink-0"
+            onClick={handleSend}
+            disabled={isSending || (!draft.trim() && !pendingFile)}
+            aria-label="Send message"
+          >
+            {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
