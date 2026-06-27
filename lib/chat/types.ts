@@ -2,6 +2,7 @@ export interface ChatParticipant {
   id: string
   name: string
   avatar_url?: string
+  last_seen_at?: string | null
 }
 
 export interface ConversationRow {
