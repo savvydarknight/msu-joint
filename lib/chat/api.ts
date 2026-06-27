@@ -1,0 +1,168 @@
+import { createClient } from "@/lib/supabase/client"
+import type { ConversationRow, MessageRow, ConversationListItem } from "@/lib/chat/types"
+
+const CONVERSATION_SELECT = `
+  id, product_id, buyer_id, seller_id, last_message_at, buyer_deleted_at, seller_deleted_at, created_at,
+  buyer:buyer_id(id, name, avatar_url),
+  seller:seller_id(id, name, avatar_url),
+  product:product_id(id, title, image_url)
+`
+
+export async function getOrCreateConversation(productId: string, buyerId: string, sellerId: string) {
+  const supabase = createClient()
+
+  const { data: existing } = await supabase
+    .from("conversations")
+    .select(CONVERSATION_SELECT)
+    .eq("product_id", productId)
+    .eq("buyer_id", buyerId)
+    .eq("seller_id", sellerId)
+    .maybeSingle()
+
+  if (existing) return { data: existing as unknown as ConversationRow, error: null }
+
+  const { data: created, error } = await supabase
+    .from("conversations")
+    .insert({ product_id: productId, buyer_id: buyerId, seller_id: sellerId })
+    .select(CONVERSATION_SELECT)
+    .single()
+
+  return { data: created as unknown as ConversationRow | null, error }
+}
+
+export async function listConversations(userId: string): Promise<ConversationListItem[]> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from("conversations")
+    .select(`${CONVERSATION_SELECT}, messages(body, attachment_type, created_at, sender_id, read_at)`)
+    .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
+    .order("last_message_at", { ascending: false })
+
+  if (error || !data) return []
+
+  return (data as any[])
+    .filter((c) => {
+      const isBuyer = c.buyer_id === userId
+      return isBuyer ? !c.buyer_deleted_at : !c.seller_deleted_at
+    })
+    .map((c) => {
+      const isBuyer = c.buyer_id === userId
+      const other = isBuyer ? c.seller : c.buyer
+      const messages = (c.messages ?? []) as any[]
+      const last = messages.sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      )[0]
+      const unread = !!last && last.sender_id !== userId && !last.read_at
+
+      return {
+        id: c.id,
+        otherParticipant: other,
+        product: c.product,
+        lastMessageAt: c.last_message_at,
+        lastMessagePreview: last
+          ? last.body || (last.attachment_type === "image" ? "Sent a photo" : last.attachment_type === "video" ? "Sent a video" : "Sent a file")
+          : "Start the conversation",
+        unread,
+      } satisfies ConversationListItem
+    })
+}
+
+export async function getConversation(conversationId: string) {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .from("conversations")
+    .select(CONVERSATION_SELECT)
+    .eq("id", conversationId)
+    .single()
+
+  return { data: data as unknown as ConversationRow | null, error }
+}
+
+export async function getMessages(conversationId: string) {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true })
+
+  return { data: (data ?? []) as MessageRow[], error }
+}
+
+export async function sendMessage(params: {
+  conversationId: string
+  senderId: string
+  body?: string
+  attachmentUrl?: string
+  attachmentType?: "image" | "video" | "file"
+  attachmentName?: string
+}) {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .from("messages")
+    .insert({
+      conversation_id: params.conversationId,
+      sender_id: params.senderId,
+      body: params.body || null,
+      attachment_url: params.attachmentUrl || null,
+      attachment_type: params.attachmentType || null,
+      attachment_name: params.attachmentName || null,
+    })
+    .select("*")
+    .single()
+
+  return { data: data as MessageRow | null, error }
+}
+
+export async function markMessagesRead(conversationId: string, readerId: string) {
+  const supabase = createClient()
+  await supabase
+    .from("messages")
+    .update({ read_at: new Date().toISOString() })
+    .eq("conversation_id", conversationId)
+    .neq("sender_id", readerId)
+    .is("read_at", null)
+}
+
+export async function deleteConversationForUser(conversationId: string, userId: string, isBuyer: boolean) {
+  const supabase = createClient()
+  const column = isBuyer ? "buyer_deleted_at" : "seller_deleted_at"
+  const { error } = await supabase
+    .from("conversations")
+    .update({ [column]: new Date().toISOString() })
+    .eq("id", conversationId)
+
+  return { error }
+}
+
+export function subscribeToConversationMessages(
+  conversationId: string,
+  onInsert: (message: MessageRow) => void
+) {
+  const supabase = createClient()
+  const channel = supabase
+    .channel(`messages:${conversationId}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
+      (payload) => onInsert(payload.new as MessageRow)
+    )
+    .subscribe()
+
+  return () => {
+    supabase.removeChannel(channel)
+  }
+}
+
+export function subscribeToUserConversations(userId: string, onChange: () => void) {
+  const supabase = createClient()
+  const channel = supabase
+    .channel(`conversations:${userId}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => onChange())
+    .subscribe()
+
+  return () => {
+    supabase.removeChannel(channel)
+  }
+}
