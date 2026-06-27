@@ -11,21 +11,27 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
-import { MapPin, Calendar, Share2, Flag, Phone, MessageCircle } from "lucide-react"
+import { MapPin, Calendar, Share2, Flag, Phone, MessageCircle, MessageSquare, Loader2 } from "lucide-react"
 import ProductImageGallery from "@/components/product-image-gallery"
 import { ProductDetailSkeleton } from "@/components/product-detail-skeleton"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "@/components/ui/use-toast"
 import { toViewProduct, type ViewProduct } from "@/lib/view-model"
 import type { ProductRow } from "@/lib/db/types"
+import { useAuth } from "@/lib/auth/auth-context"
+import { getOrCreateConversation } from "@/lib/chat/api"
 
 export default function ProductPage() {
   const params = useParams<{ id: string }>()
+  const router = useRouter()
+  const { user } = useAuth()
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false)
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false)
   const [reportReason, setReportReason] = useState("prohibited")
   const [otherReasonText, setOtherReasonText] = useState("")
+  const [isStartingChat, setIsStartingChat] = useState(false)
 
   const [product, setProduct] = useState<ViewProduct | null>(null)
   const [relatedProducts, setRelatedProducts] = useState<ViewProduct[]>([])
@@ -90,6 +96,32 @@ export default function ProductPage() {
     navigator.clipboard.writeText(window.location.href)
     toast({ title: "Link copied", description: "Product link has been copied to clipboard" })
     setIsShareDialogOpen(false)
+  }
+
+  const handleStartChat = async () => {
+    if (!user) {
+      router.push(`/login?redirect=/products/${params.id}`)
+      return
+    }
+    if (user.id === product.seller.id) {
+      toast({ title: "This is your listing", description: "You can't message yourself about your own product." })
+      return
+    }
+
+    setIsStartingChat(true)
+    const { data: conversation, error } = await getOrCreateConversation(params.id, user.id, product.seller.id)
+    setIsStartingChat(false)
+
+    if (error || !conversation) {
+      toast({
+        title: "Couldn't start chat",
+        description: "Please try again in a moment.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    router.push(`/chat/${conversation.id}`)
   }
 
   const handleReportSubmit = () => {
@@ -182,9 +214,7 @@ export default function ProductPage() {
 
             <Dialog>
               <DialogTrigger asChild>
-                <Button className="w-full" disabled={!sellerPhone}>
-                  Contact Seller
-                </Button>
+                <Button className="w-full">Contact Seller</Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
@@ -192,25 +222,35 @@ export default function ProductPage() {
                 </DialogHeader>
                 <div className="flex flex-col gap-4 py-4">
                   <p className="text-center text-muted-foreground">Contact the seller about this product</p>
-                  <div className="flex gap-4">
-                    <a href={`tel:${sellerPhone.replace(/\D/g, "")}`} className="flex-1">
-                      <Button variant="outline" className="w-full">
-                        <Phone className="mr-2 h-4 w-4" />
-                        Call the seller
-                      </Button>
-                    </a>
-                    <a
-                      href={`https://wa.me/${sellerPhone.replace(/\D/g, "")}?text=${formatWhatsAppMessage()}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1"
-                    >
-                      <Button className="w-full bg-[#25D366] hover:bg-[#128C7E] text-white">
-                        <MessageCircle className="mr-2 h-4 w-4" />
-                        WhatsApp the seller
-                      </Button>
-                    </a>
-                  </div>
+                  <Button className="w-full" onClick={handleStartChat} disabled={isStartingChat}>
+                    {isStartingChat ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <MessageSquare className="mr-2 h-4 w-4" />
+                    )}
+                    Chat on MSU Joint
+                  </Button>
+                  {sellerPhone && (
+                    <div className="flex gap-4">
+                      <a href={`tel:${sellerPhone.replace(/\D/g, "")}`} className="flex-1">
+                        <Button variant="outline" className="w-full">
+                          <Phone className="mr-2 h-4 w-4" />
+                          Call the seller
+                        </Button>
+                      </a>
+                      <a
+                        href={`https://wa.me/${sellerPhone.replace(/\D/g, "")}?text=${formatWhatsAppMessage()}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1"
+                      >
+                        <Button className="w-full bg-[#25D366] hover:bg-[#128C7E] text-white">
+                          <MessageCircle className="mr-2 h-4 w-4" />
+                          WhatsApp the seller
+                        </Button>
+                      </a>
+                    </div>
+                  )}
                 </div>
               </DialogContent>
             </Dialog>
