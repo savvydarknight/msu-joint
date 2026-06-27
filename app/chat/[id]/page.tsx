@@ -105,8 +105,9 @@ export default function ChatThreadPage() {
     }
 
     container.addEventListener("scroll", handleScroll)
+    handleScroll()
     return () => container.removeEventListener("scroll", handleScroll)
-  }, [])
+  }, [isLoading])
 
   const scrollToBottomSmooth = () => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
