@@ -3,13 +3,12 @@
 import type React from "react"
 
 import Link from "next/link"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
-import { Menu, Search, User, ShoppingBag, Sun, Moon, Laptop, LogOut, Settings, MessageSquare } from "lucide-react"
-import { useTheme } from "next-themes"
+import { Menu, Search, User, LogOut, Settings, MessageSquare } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
@@ -27,16 +26,9 @@ import { useAuth } from "@/lib/auth/auth-context"
 export default function Header() {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
-  const [mounted, setMounted] = useState(false)
-  const { theme, setTheme } = useTheme()
   const router = useRouter()
   const { user, loading, logout } = useAuth()
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
-
-  // After mounting, we can safely show the UI
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -47,19 +39,18 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-all duration-300">
-      <div className="container flex h-16 items-center justify-between px-6 sm:px-6">
+      <div className="container relative flex h-16 items-center justify-between px-6 sm:px-6">
         <div className="flex items-center gap-2 md:gap-6">
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden">
+              <Button variant="ghost" size="icon">
                 <Menu className="h-5 w-5" />
                 <span className="sr-only">Toggle menu</span>
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-[240px] sm:w-[300px]">
               <div className="flex flex-col gap-4 mt-6">
-                <Link href="/" className="flex items-center gap-2 mb-6">
-                  <ShoppingBag className="h-6 w-6 text-primary" />
+                <Link href="/" className="flex items-center mb-6">
                   <span className="font-bold text-xl">MSU Joint</span>
                 </Link>
 
@@ -74,12 +65,11 @@ export default function Header() {
               </div>
             </SheetContent>
           </Sheet>
-
-          <Link href="/" className="flex items-center gap-2">
-            <ShoppingBag className="h-6 w-6 text-primary" />
-            <span className="font-bold text-xl hidden sm:inline-block">MSU Joint</span>
-          </Link>
         </div>
+
+        <Link href="/" className="absolute left-1/2 -translate-x-1/2 font-bold text-xl">
+          MSU Joint
+        </Link>
 
         <div className="flex items-center gap-2">
           <form onSubmit={handleSearch} className="flex items-center">
@@ -108,37 +98,6 @@ export default function Header() {
               </Button>
             )}
           </form>
-
-          {mounted && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  {theme === "dark" ? (
-                    <Moon className="h-5 w-5" />
-                  ) : theme === "system" ? (
-                    <Laptop className="h-5 w-5" />
-                  ) : (
-                    <Sun className="h-5 w-5" />
-                  )}
-                  <span className="sr-only">Toggle theme</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setTheme("light")}>
-                  <Sun className="mr-2 h-4 w-4" />
-                  <span>Light</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTheme("dark")}>
-                  <Moon className="mr-2 h-4 w-4" />
-                  <span>Dark</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTheme("system")}>
-                  <Laptop className="mr-2 h-4 w-4" />
-                  <span>System</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
 
           {!loading && user ? (
             <DropdownMenu>
