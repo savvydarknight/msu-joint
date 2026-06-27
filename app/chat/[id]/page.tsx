@@ -20,7 +20,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 function getInitials(name: string) {
@@ -90,6 +90,78 @@ function MessageBody({ text }: { text: string }) {
   )
 }
 
+const SWIPE_THRESHOLD = 60
+const SWIPE_MAX = 90
+
+function SwipeableMessage({
+  isMine,
+  onReply,
+  children,
+}: {
+  isMine: boolean
+  onReply: () => void
+  children: React.ReactNode
+}) {
+  const [dragX, setDragX] = useState(0)
+  const startXRef = useRef<number | null>(null)
+  const draggingRef = useRef(false)
+  const triggeredRef = useRef(false)
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    startXRef.current = e.clientX
+    draggingRef.current = true
+    triggeredRef.current = false
+  }
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!draggingRef.current || startXRef.current === null) return
+    const delta = e.clientX - startXRef.current
+    // Swiping is always toward the trailing edge of the bubble for reply:
+    // right-swipe to reply, like WhatsApp, regardless of who sent it.
+    const clamped = Math.max(0, Math.min(SWIPE_MAX, delta))
+    setDragX(clamped)
+    if (clamped > SWIPE_THRESHOLD && !triggeredRef.current) {
+      triggeredRef.current = true
+      if (navigator.vibrate) navigator.vibrate(10)
+    }
+  }
+
+  const endDrag = () => {
+    if (triggeredRef.current) onReply()
+    draggingRef.current = false
+    startXRef.current = null
+    triggeredRef.current = false
+    setDragX(0)
+  }
+
+  return (
+    <div
+      className="relative touch-pan-y"
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endDrag}
+      onPointerLeave={endDrag}
+      onPointerCancel={endDrag}
+      style={{ touchAction: "pan-y" }}
+    >
+      <div
+        className="absolute inset-y-0 left-0 flex items-center text-muted-foreground transition-opacity"
+        style={{ opacity: dragX / SWIPE_THRESHOLD }}
+      >
+        <Reply className="h-4 w-4" />
+      </div>
+      <div
+        style={{
+          transform: `translateX(${dragX}px)`,
+          transition: dragX === 0 ? "transform 150ms ease-out" : "none",
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export default function ChatThreadPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
@@ -103,6 +175,7 @@ export default function ChatThreadPage() {
   const [isSending, setIsSending] = useState(false)
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [pendingPreviews, setPendingPreviews] = useState<Record<string, string>>({})
+  const [replyTo, setReplyTo] = useState<MessageRow | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -299,6 +372,7 @@ export default function ChatThreadPage() {
           conversationId: conversation.id,
           senderId: user.id,
           body: draft.trim(),
+          replyToMessageId: replyTo?.id,
         })
         if (error) throw new Error(error.message)
       } else {
@@ -312,6 +386,7 @@ export default function ChatThreadPage() {
             attachmentUrl: attachment.url,
             attachmentType: attachment.type,
             attachmentName: attachment.name,
+            replyToMessageId: i === 0 ? replyTo?.id : undefined,
           })
           if (error) throw new Error(error.message)
         }
@@ -319,6 +394,7 @@ export default function ChatThreadPage() {
 
       setDraft("")
       clearPendingFiles()
+      setReplyTo(null)
     } catch (err) {
       toast({
         title: "Couldn't send message",
@@ -328,7 +404,7 @@ export default function ChatThreadPage() {
     } finally {
       setIsSending(false)
     }
-  }, [user, conversation, draft, pendingFiles])
+  }, [user, conversation, draft, pendingFiles, replyTo])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const isEnter = e.key === "Enter" || e.keyCode === 13
@@ -406,51 +482,73 @@ export default function ChatThreadPage() {
 
           {messages.map((message) => {
             const isMine = message.sender_id === user.id
-          return (
-            <div key={message.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[75%] rounded-2xl px-3 py-2 ${
-                  isMine ? "bg-primary/15 text-foreground" : "bg-muted/60 text-foreground"
-                }`}
-              >
-                {message.attachment_url && message.attachment_type === "image" && (
-                  <a href={message.attachment_url} target="_blank" rel="noopener noreferrer">
-                    <Image
-                      src={message.attachment_url}
-                      alt={message.attachment_name || "Image"}
-                      width={240}
-                      height={240}
-                      className="rounded-lg mb-1 object-cover max-h-60 w-auto"
-                    />
-                  </a>
-                )}
-                {message.attachment_url && message.attachment_type === "video" && (
-                  <video src={message.attachment_url} controls className="rounded-lg mb-1 max-h-60 max-w-full" />
-                )}
-                {message.attachment_url && message.attachment_type === "file" && (
-                  <a
-                    href={message.attachment_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 rounded-lg p-2 mb-1 bg-background/60"
+            const repliedMessage = message.reply_to_message_id
+              ? messages.find((m) => m.id === message.reply_to_message_id)
+              : null
+
+            return (
+              <div key={message.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
+                <SwipeableMessage isMine={isMine} onReply={() => setReplyTo(message)}>
+                  <div
+                    className={`max-w-[75vw] sm:max-w-[75%] rounded-2xl px-3 py-2 ${
+                      isMine ? "bg-primary/15 text-foreground" : "bg-muted/60 text-foreground"
+                    }`}
                   >
-                    <FileText className="h-4 w-4 shrink-0" />
-                    <span className="text-sm truncate">{message.attachment_name || "File"}</span>
-                  </a>
-                )}
-                {message.body && <MessageBody text={message.body} />}
-                <div
-                  className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
-                    isMine ? "justify-end" : ""
-                  }`}
-                >
-                  <span>{formatTime(message.created_at)}</span>
-                  {isMine && (message.read_at ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
-                </div>
+                    {repliedMessage && (
+                      <div className="mb-1.5 rounded-lg border-l-2 border-primary/50 bg-background/40 px-2 py-1">
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {repliedMessage.sender_id === user.id ? "You" : other?.name || "Them"}
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {repliedMessage.body ||
+                            (repliedMessage.attachment_type === "image"
+                              ? "Photo"
+                              : repliedMessage.attachment_type === "video"
+                                ? "Video"
+                                : "File")}
+                        </p>
+                      </div>
+                    )}
+                    {message.attachment_url && message.attachment_type === "image" && (
+                      <a href={message.attachment_url} target="_blank" rel="noopener noreferrer">
+                        <Image
+                          src={message.attachment_url}
+                          alt={message.attachment_name || "Image"}
+                          width={240}
+                          height={240}
+                          className="rounded-lg mb-1 object-cover max-h-60 w-auto"
+                        />
+                      </a>
+                    )}
+                    {message.attachment_url && message.attachment_type === "video" && (
+                      <video src={message.attachment_url} controls className="rounded-lg mb-1 max-h-60 max-w-full" />
+                    )}
+                    {message.attachment_url && message.attachment_type === "file" && (
+                      <a
+                        href={message.attachment_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 rounded-lg p-2 mb-1 bg-background/60"
+                      >
+                        <FileText className="h-4 w-4 shrink-0" />
+                        <span className="text-sm truncate">{message.attachment_name || "File"}</span>
+                      </a>
+                    )}
+                    {message.body && <MessageBody text={message.body} />}
+                    <div
+                      className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
+                        isMine ? "justify-end" : ""
+                      }`}
+                    >
+                      <span>{formatTime(message.created_at)}</span>
+                      {isMine &&
+                        (message.read_at ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
+                    </div>
+                  </div>
+                </SwipeableMessage>
               </div>
-            </div>
-          )
-        })}
+            )
+          })}
         </div>
 
         {showScrollToBottom && (
@@ -467,6 +565,27 @@ export default function ChatThreadPage() {
       </div>
 
       <div className="p-3 shrink-0">
+        {replyTo && (
+          <div className="flex items-center gap-2 mb-2 rounded-lg border-l-2 border-primary bg-muted/40 px-3 py-2 max-w-2xl mx-auto">
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium text-primary">
+                Replying to {replyTo.sender_id === user.id ? "yourself" : other?.name || "them"}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                {replyTo.body ||
+                  (replyTo.attachment_type === "image"
+                    ? "Photo"
+                    : replyTo.attachment_type === "video"
+                      ? "Video"
+                      : "File")}
+              </p>
+            </div>
+            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setReplyTo(null)}>
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+
         {pendingFiles.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-2 max-w-2xl mx-auto">
             {pendingFiles.map((file) => {
