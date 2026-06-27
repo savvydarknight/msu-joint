@@ -84,7 +84,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return
 
     const ping = () => {
-      supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", user.id)
+      supabase
+        .from("profiles")
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq("id", user.id)
+        .then(({ error }) => {
+          if (error) console.warn("last_seen_at heartbeat failed:", error.message)
+        })
     }
 
     ping()
@@ -95,7 +101,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     document.addEventListener("visibilitychange", onVisible)
 
-    const leavePresence = joinPresence(user.id)
+    let leavePresence = () => {}
+    try {
+      leavePresence = joinPresence(user.id)
+    } catch (err) {
+      console.warn("Presence join failed:", err)
+    }
 
     return () => {
       clearInterval(interval)
