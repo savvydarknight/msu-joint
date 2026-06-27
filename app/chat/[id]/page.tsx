@@ -19,7 +19,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Send, Paperclip, Loader2, FileText, X, Check, CheckCheck } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp } from "lucide-react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 function getInitials(name: string) {
   if (!name) return "U"
@@ -47,6 +48,8 @@ export default function ChatThreadPage() {
   const [pendingPreview, setPendingPreview] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -263,9 +266,9 @@ export default function ChatThreadPage() {
         })}
       </div>
 
-      <div className="border-t p-3 shrink-0">
+      <div className="p-3 shrink-0">
         {pendingFile && (
-          <div className="flex items-center gap-2 mb-2 rounded-lg border bg-muted/50 p-2">
+          <div className="flex items-center gap-2 mb-2 rounded-lg border bg-muted/50 p-2 max-w-2xl mx-auto">
             {pendingPreview ? (
               <Image src={pendingPreview} alt="Preview" width={40} height={40} className="rounded object-cover h-10 w-10" />
             ) : (
@@ -277,7 +280,8 @@ export default function ChatThreadPage() {
             </Button>
           </div>
         )}
-        <div className="flex items-end gap-2">
+
+        <div className="flex items-end gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-2 py-2 focus-within:border-ring transition-colors">
           <input
             ref={fileInputRef}
             type="file"
@@ -285,15 +289,45 @@ export default function ChatThreadPage() {
             className="hidden"
             onChange={handleFileSelect}
           />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="shrink-0"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Attach file"
-          >
-            <Paperclip className="h-5 w-5" />
-          </Button>
+          <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
+
+          <Popover open={attachMenuOpen} onOpenChange={setAttachMenuOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0 h-9 w-9 rounded-full"
+                aria-label="Add attachment"
+              >
+                <Plus className="h-5 w-5" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="start" className="w-48 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAttachMenuOpen(false)
+                  fileInputRef.current?.click()
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <Paperclip className="h-4 w-4" />
+                Attach files
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAttachMenuOpen(false)
+                  photoInputRef.current?.click()
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <ImageIcon className="h-4 w-4" />
+                Photos
+              </button>
+            </PopoverContent>
+          </Popover>
+
           <Textarea
             ref={textareaRef}
             value={draft}
@@ -301,16 +335,17 @@ export default function ChatThreadPage() {
             onKeyDown={handleKeyDown}
             placeholder="Type a message..."
             rows={1}
-            className="resize-none min-h-[40px] max-h-32"
+            className="resize-none min-h-[36px] max-h-32 border-0 bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 px-2 py-1.5"
           />
+
           <Button
             size="icon"
-            className="shrink-0"
+            className="shrink-0 h-9 w-9 rounded-full"
             onClick={handleSend}
             disabled={isSending || (!draft.trim() && !pendingFile)}
             aria-label="Send message"
           >
-            {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
           </Button>
         </div>
       </div>
