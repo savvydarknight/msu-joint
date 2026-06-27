@@ -33,6 +33,43 @@ function formatTime(date: string) {
   return new Date(date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
 }
 
+const TRUNCATE_LENGTH = 280
+
+function MessageBody({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const isLong = text.length > TRUNCATE_LENGTH
+
+  if (!isLong || expanded) {
+    return (
+      <p className="text-sm whitespace-pre-wrap break-words">
+        {text}
+        {isLong && (
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="ml-1 text-xs underline opacity-80 hover:opacity-100"
+          >
+            see less
+          </button>
+        )}
+      </p>
+    )
+  }
+
+  return (
+    <p className="text-sm whitespace-pre-wrap break-words">
+      {text.slice(0, TRUNCATE_LENGTH).trimEnd()}…{" "}
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        className="text-xs underline opacity-80 hover:opacity-100"
+      >
+        see more
+      </button>
+    </p>
+  )
+}
+
 export default function ChatThreadPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
@@ -127,7 +164,14 @@ export default function ChatThreadPage() {
         requestAnimationFrame(scrollToBottom)
       })
       if (messages.length > 0) isInitialScrollRef.current = false
-    } else {
+      return
+    }
+
+    // After the initial load, only auto-scroll if the user is already
+    // near the bottom. If they've scrolled up to read history, leave
+    // their scroll position alone.
+    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight
+    if (distanceFromBottom < 150) {
       container.scrollTo({ top: container.scrollHeight, behavior: "smooth" })
     }
   }, [messages, pendingPreview])
@@ -245,7 +289,7 @@ export default function ChatThreadPage() {
       </div>
 
       <div className="relative flex-1 overflow-hidden">
-        <div ref={scrollRef} className="chat-scroll h-full overflow-y-auto px-4 py-4 space-y-3">
+        <div ref={scrollRef} className="h-full overflow-y-auto px-4 py-4 space-y-3">
           {messages.length === 0 && (
             <p className="text-center text-sm text-muted-foreground py-10">
               Say hello and ask about {conversation.product?.title || "the item"}
@@ -286,7 +330,7 @@ export default function ChatThreadPage() {
                     <span className="text-sm truncate">{message.attachment_name || "File"}</span>
                   </a>
                 )}
-                {message.body && <p className="text-sm whitespace-pre-wrap break-words">{message.body}</p>}
+                {message.body && <MessageBody text={message.body} />}
                 <div
                   className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
                     isMine ? "justify-end" : ""
