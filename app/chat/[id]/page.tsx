@@ -244,7 +244,7 @@ export default function ChatThreadPage() {
       </div>
 
       <div className="relative flex-1 overflow-hidden">
-        <div ref={scrollRef} className="h-full overflow-y-auto px-4 py-4 space-y-3">
+        <div ref={scrollRef} className="chat-scroll h-full overflow-y-auto px-4 py-4 space-y-3">
           {messages.length === 0 && (
             <p className="text-center text-sm text-muted-foreground py-10">
               Say hello and ask about {conversation.product?.title || "the item"}
@@ -305,7 +305,7 @@ export default function ChatThreadPage() {
             size="icon"
             variant="secondary"
             onClick={scrollToBottomSmooth}
-            className="absolute bottom-4 right-4 h-9 w-9 rounded-full shadow-md border"
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 h-9 w-9 rounded-full shadow-md border"
             aria-label="Scroll to latest messages"
           >
             <ChevronDown className="h-4 w-4" />
