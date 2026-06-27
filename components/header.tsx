@@ -78,7 +78,7 @@ export default function Header() {
                 <Input
                   type="search"
                   placeholder="Search products..."
-                  className="relative z-10 w-[150px] md:w-[200px] lg:w-[300px] transition-all duration-300 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="relative z-10 w-[150px] md:w-[200px] lg:w-[300px] transition-all duration-300"
                   autoFocus
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
