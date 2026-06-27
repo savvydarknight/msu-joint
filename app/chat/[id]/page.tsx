@@ -92,8 +92,25 @@ export default function ChatThreadPage() {
     return unsubscribe
   }, [params.id, user])
 
+  const isInitialScrollRef = useRef(true)
+
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
+    const container = scrollRef.current
+    if (!container) return
+
+    const scrollToBottom = () => {
+      container.scrollTop = container.scrollHeight
+    }
+
+    if (isInitialScrollRef.current) {
+      // Snap to bottom instantly on first load, after layout has settled.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(scrollToBottom)
+      })
+      if (messages.length > 0) isInitialScrollRef.current = false
+    } else {
+      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" })
+    }
   }, [messages, pendingPreview])
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -335,7 +352,8 @@ export default function ChatThreadPage() {
             onKeyDown={handleKeyDown}
             placeholder="Type a message..."
             rows={1}
-            className="resize-none min-h-[36px] max-h-32 border-0 bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 px-2 py-1.5"
+            className="resize-none min-h-[36px] max-h-32 bg-transparent px-2 py-1.5 focus-visible:ring-0 focus-visible:ring-offset-0"
+            style={{ border: "none", outline: "none", boxShadow: "none" }}
           />
 
           <Button
