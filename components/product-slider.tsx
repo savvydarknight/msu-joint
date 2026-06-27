@@ -16,6 +16,7 @@ interface ProductSliderProps {
 
 export default function ProductSlider({ products, title }: ProductSliderProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [direction, setDirection] = useState<"left" | "right">("left")
   const [touchStart, setTouchStart] = useState<number | null>(null)
   const [touchEnd, setTouchEnd] = useState<number | null>(null)
   const [isMobile, setIsMobile] = useState(false)
@@ -41,6 +42,7 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
   const nextSlide = () => {
     if (isAnimating) return
 
+    setDirection("left")
     setIsAnimating(true)
     setCurrentIndex((prevIndex) => (prevIndex + 1) % totalSlides)
 
@@ -52,6 +54,7 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
   const prevSlide = () => {
     if (isAnimating) return
 
+    setDirection("right")
     setIsAnimating(true)
     setCurrentIndex((prevIndex) => (prevIndex - 1 + totalSlides) % totalSlides)
 
@@ -120,42 +123,43 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        {products.map((product, index) => (
-          <div
-            key={product.id}
-            className={`slider-item absolute top-0 left-0 w-full h-full transition-transform duration-500 ease-out ${
-              index === currentIndex
-                ? "translate-x-0 z-10"
-                : index === (currentIndex + 1) % totalSlides
-                  ? "translate-x-full z-0"
-                  : index === (currentIndex - 1 + totalSlides) % totalSlides
-                    ? "-translate-x-full z-0"
-                    : "translate-x-full z-0"
-            }`}
-          >
-            <Link href={`/products/${product.id}`} className="block w-full h-full">
-              <div className="relative w-full h-full aspect-[4/3] md:aspect-[16/9]">
-                <Image
-                  src={typeof product.image === "string" ? product.image : "/placeholder.svg"}
-                  alt={product.title || "Product"}
-                  fill
-                  className="object-cover"
-                  priority={index === currentIndex}
-                />
-                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-white">
-                  <h3 className="font-semibold text-lg md:text-xl line-clamp-1">
-                    {product.title || "Untitled Product"}
-                  </h3>
-                  {product.condition && (
-                    <p className="text-sm md:text-base opacity-90">
-                      {typeof product.condition === "string" ? product.condition : ""}
-                    </p>
-                  )}
+        {products.map((product, index) => {
+          const isCurrent = index === currentIndex
+          const positionClass = isCurrent
+            ? "translate-x-0 z-10"
+            : direction === "left"
+              ? "translate-x-full z-0"
+              : "-translate-x-full z-0"
+
+          return (
+            <div
+              key={product.id}
+              className={`slider-item absolute top-0 left-0 w-full h-full transition-transform duration-500 ease-out ${positionClass}`}
+            >
+              <Link href={`/products/${product.id}`} className="block w-full h-full">
+                <div className="relative w-full h-full aspect-[4/3] md:aspect-[16/9]">
+                  <Image
+                    src={typeof product.image === "string" ? product.image : "/placeholder.svg"}
+                    alt={product.title || "Product"}
+                    fill
+                    className="object-cover"
+                    priority={isCurrent}
+                  />
+                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-white">
+                    <h3 className="font-semibold text-lg md:text-xl line-clamp-1">
+                      {product.title || "Untitled Product"}
+                    </h3>
+                    {product.condition && (
+                      <p className="text-sm md:text-base opacity-90">
+                        {typeof product.condition === "string" ? product.condition : ""}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </Link>
-          </div>
-        ))}
+              </Link>
+            </div>
+          )
+        })}
       </div>
 
       <div className="slider-dots absolute bottom-2 left-0 right-0 flex justify-center gap-1 z-20">
@@ -167,6 +171,7 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
             }`}
             onClick={() => {
               if (!isAnimating) {
+                setDirection(index > currentIndex ? "left" : "right")
                 setIsAnimating(true)
                 setCurrentIndex(index)
                 setTimeout(() => setIsAnimating(false), 500)
