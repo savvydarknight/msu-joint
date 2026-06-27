@@ -298,7 +298,7 @@ export default function ChatThreadPage() {
           </div>
         )}
 
-        <div className="flex items-end gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-2 py-2 focus-within:border-ring transition-colors">
+        <div className="flex flex-col gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-3 py-2 focus-within:border-ring transition-colors">
           <input
             ref={fileInputRef}
             type="file"
@@ -308,43 +308,6 @@ export default function ChatThreadPage() {
           />
           <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
 
-          <Popover open={attachMenuOpen} onOpenChange={setAttachMenuOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="shrink-0 h-9 w-9 rounded-full"
-                aria-label="Add attachment"
-              >
-                <Plus className="h-5 w-5" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent side="top" align="start" className="w-48 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setAttachMenuOpen(false)
-                  fileInputRef.current?.click()
-                }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
-              >
-                <Paperclip className="h-4 w-4" />
-                Attach files
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAttachMenuOpen(false)
-                  photoInputRef.current?.click()
-                }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
-              >
-                <ImageIcon className="h-4 w-4" />
-                Photos
-              </button>
-            </PopoverContent>
-          </Popover>
-
           <Textarea
             ref={textareaRef}
             value={draft}
@@ -352,19 +315,58 @@ export default function ChatThreadPage() {
             onKeyDown={handleKeyDown}
             placeholder="Type a message..."
             rows={1}
-            className="resize-none min-h-[36px] max-h-32 bg-transparent px-2 py-1.5 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="resize-none min-h-[36px] max-h-32 bg-transparent px-1 py-1.5 focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{ border: "none", outline: "none", boxShadow: "none" }}
           />
 
-          <Button
-            size="icon"
-            className="shrink-0 h-9 w-9 rounded-full"
-            onClick={handleSend}
-            disabled={isSending || (!draft.trim() && !pendingFile)}
-            aria-label="Send message"
-          >
-            {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
-          </Button>
+          <div className="flex items-center justify-between">
+            <Popover open={attachMenuOpen} onOpenChange={setAttachMenuOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0 h-9 w-9 rounded-full"
+                  aria-label="Add attachment"
+                >
+                  <Plus className="h-5 w-5" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent side="top" align="start" className="w-48 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachMenuOpen(false)
+                    fileInputRef.current?.click()
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+                >
+                  <Paperclip className="h-4 w-4" />
+                  Attach files
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachMenuOpen(false)
+                    photoInputRef.current?.click()
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+                >
+                  <ImageIcon className="h-4 w-4" />
+                  Photos
+                </button>
+              </PopoverContent>
+            </Popover>
+
+            <Button
+              size="icon"
+              className="shrink-0 h-9 w-9 rounded-full"
+              onClick={handleSend}
+              disabled={isSending || (!draft.trim() && !pendingFile)}
+              aria-label="Send message"
+            >
+              {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+            </Button>
+          </div>
         </div>
       </div>
     </div>
