@@ -183,7 +183,7 @@ export default function ChatThreadPage() {
   const other = isBuyer ? conversation.seller : conversation.buyer
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)]">
+    <div className="flex flex-col h-[calc(100dvh-4rem)]">
       <div className="flex items-center gap-3 border-b px-4 py-3 shrink-0">
         <Button variant="ghost" size="icon" onClick={() => router.push("/chats")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
