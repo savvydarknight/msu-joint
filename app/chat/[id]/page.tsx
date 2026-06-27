@@ -34,6 +34,7 @@ function formatTime(date: string) {
 }
 
 const TRUNCATE_LENGTH = 280
+const MAX_MESSAGE_LENGTH = 2000
 
 function MessageBody({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false)
@@ -70,7 +71,7 @@ function MessageBody({ text }: { text: string }) {
   )
 }
 
-export default function ChatThreadPage() {
+export default function SellerChatThreadPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const { user, loading } = useAuth()
@@ -89,10 +90,6 @@ export default function ChatThreadPage() {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-
-  useEffect(() => {
-    if (!loading && !user) router.push("/login")
-  }, [loading, user, router])
 
   useEffect(() => {
     let active = true
@@ -202,6 +199,7 @@ export default function ChatThreadPage() {
   const handleSend = useCallback(async () => {
     if (!user || !conversation) return
     if (!draft.trim() && !pendingFile) return
+    if (draft.length > MAX_MESSAGE_LENGTH) return
 
     setIsSending(true)
     try {
@@ -244,7 +242,7 @@ export default function ChatThreadPage() {
 
   if (loading || !user || isLoading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="flex h-[60vh] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     )
@@ -252,11 +250,11 @@ export default function ChatThreadPage() {
 
   if (notFoundOrDenied || !conversation) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center px-6">
+      <div className="flex h-[60vh] flex-col items-center justify-center gap-3 text-center px-6">
         <p className="text-lg font-medium">Conversation not found</p>
         <p className="text-sm text-muted-foreground">It may have been deleted, or you don't have access to it.</p>
         <Button asChild variant="outline" className="mt-2">
-          <Link href="/chats">Back to Chats</Link>
+          <Link href="/dashboard/chats">Back to Chats</Link>
         </Button>
       </div>
     )
@@ -266,9 +264,9 @@ export default function ChatThreadPage() {
   const other = isBuyer ? conversation.seller : conversation.buyer
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-4rem)]">
+    <div className="flex flex-col h-[calc(100dvh-4.5rem)] md:h-screen">
       <div className="flex items-center gap-3 border-b px-4 py-3 shrink-0">
-        <Button variant="ghost" size="icon" onClick={() => router.push("/chats")} aria-label="Back">
+        <Button variant="ghost" size="icon" onClick={() => router.push("/dashboard/chats")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <Avatar className="h-9 w-9">
@@ -276,14 +274,9 @@ export default function ChatThreadPage() {
           <AvatarFallback>{getInitials(other?.name || "")}</AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <p className="font-medium truncate">{other?.name || "User"}</p>
+          <p className="font-medium truncate">{other?.name || "Buyer"}</p>
           {conversation.product && (
-            <Link
-              href={`/products/${conversation.product.id}`}
-              className="text-xs text-muted-foreground hover:text-primary truncate block"
-            >
-              Re: {conversation.product.title}
-            </Link>
+            <p className="text-xs text-muted-foreground truncate">Re: {conversation.product.title}</p>
           )}
         </div>
       </div>
@@ -292,57 +285,57 @@ export default function ChatThreadPage() {
         <div ref={scrollRef} className="h-full overflow-y-auto px-4 py-4 space-y-3">
           {messages.length === 0 && (
             <p className="text-center text-sm text-muted-foreground py-10">
-              Say hello and ask about {conversation.product?.title || "the item"}
+              No messages yet. Replies show up here as buyers write in.
             </p>
           )}
 
           {messages.map((message) => {
             const isMine = message.sender_id === user.id
-          return (
-            <div key={message.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[75%] rounded-2xl px-3 py-2 ${
-                  isMine ? "bg-primary/15 text-foreground" : "bg-muted/60 text-foreground"
-                }`}
-              >
-                {message.attachment_url && message.attachment_type === "image" && (
-                  <a href={message.attachment_url} target="_blank" rel="noopener noreferrer">
-                    <Image
-                      src={message.attachment_url}
-                      alt={message.attachment_name || "Image"}
-                      width={240}
-                      height={240}
-                      className="rounded-lg mb-1 object-cover max-h-60 w-auto"
-                    />
-                  </a>
-                )}
-                {message.attachment_url && message.attachment_type === "video" && (
-                  <video src={message.attachment_url} controls className="rounded-lg mb-1 max-h-60 max-w-full" />
-                )}
-                {message.attachment_url && message.attachment_type === "file" && (
-                  <a
-                    href={message.attachment_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 rounded-lg p-2 mb-1 bg-background/60"
-                  >
-                    <FileText className="h-4 w-4 shrink-0" />
-                    <span className="text-sm truncate">{message.attachment_name || "File"}</span>
-                  </a>
-                )}
-                {message.body && <MessageBody text={message.body} />}
+            return (
+              <div key={message.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
-                    isMine ? "justify-end" : ""
+                  className={`max-w-[75%] rounded-2xl px-3 py-2 ${
+                    isMine ? "bg-primary/15 text-foreground" : "bg-muted/60 text-foreground"
                   }`}
                 >
-                  <span>{formatTime(message.created_at)}</span>
-                  {isMine && (message.read_at ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
+                  {message.attachment_url && message.attachment_type === "image" && (
+                    <a href={message.attachment_url} target="_blank" rel="noopener noreferrer">
+                      <Image
+                        src={message.attachment_url}
+                        alt={message.attachment_name || "Image"}
+                        width={240}
+                        height={240}
+                        className="rounded-lg mb-1 object-cover max-h-60 w-auto"
+                      />
+                    </a>
+                  )}
+                  {message.attachment_url && message.attachment_type === "video" && (
+                    <video src={message.attachment_url} controls className="rounded-lg mb-1 max-h-60 max-w-full" />
+                  )}
+                  {message.attachment_url && message.attachment_type === "file" && (
+                    <a
+                      href={message.attachment_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 rounded-lg p-2 mb-1 bg-background/60"
+                    >
+                      <FileText className="h-4 w-4 shrink-0" />
+                      <span className="text-sm truncate">{message.attachment_name || "File"}</span>
+                    </a>
+                  )}
+                  {message.body && <MessageBody text={message.body} />}
+                  <div
+                    className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
+                      isMine ? "justify-end" : ""
+                    }`}
+                  >
+                    <span>{formatTime(message.created_at)}</span>
+                    {isMine && (message.read_at ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
+                  </div>
                 </div>
               </div>
-            </div>
-          )
-        })}
+            )
+          })}
         </div>
 
         {showScrollToBottom && (
@@ -373,7 +366,7 @@ export default function ChatThreadPage() {
           </div>
         )}
 
-        <div className="flex flex-col gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-3 py-1 focus-within:border-ring transition-colors">
+        <div className="flex flex-col gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-3 py-2.5 focus-within:border-ring transition-colors">
           <input
             ref={fileInputRef}
             type="file"
@@ -386,13 +379,19 @@ export default function ChatThreadPage() {
           <Textarea
             ref={textareaRef}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => setDraft(e.target.value.slice(0, MAX_MESSAGE_LENGTH))}
             onKeyDown={handleKeyDown}
             placeholder="Type a message..."
             rows={1}
+            maxLength={MAX_MESSAGE_LENGTH}
             className="resize-none min-h-[36px] max-h-32 bg-transparent px-1 py-1.5 focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{ border: "none", outline: "none", boxShadow: "none" }}
           />
+          {draft.length > MAX_MESSAGE_LENGTH - 200 && (
+            <p className="px-1 text-xs text-muted-foreground text-right">
+              {draft.length}/{MAX_MESSAGE_LENGTH}
+            </p>
+          )}
 
           <div className="flex items-center justify-between">
             <Popover open={attachMenuOpen} onOpenChange={setAttachMenuOpen}>
