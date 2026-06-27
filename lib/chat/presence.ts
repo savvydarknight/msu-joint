@@ -5,16 +5,33 @@ const PRESENCE_CHANNEL = "online-users"
 type PresenceChannel = ReturnType<ReturnType<typeof createClient>["channel"]>
 
 let sharedChannel: PresenceChannel | null = null
+let subscribed = false
 let refCount = 0
+const pendingTracks: Array<() => void> = []
+const listeners = new Set<() => void>()
 
-function getSharedChannel() {
-  if (!sharedChannel) {
-    const supabase = createClient()
-    sharedChannel = supabase.channel(PRESENCE_CHANNEL, {
-      config: { presence: { key: "" } },
-    })
-    sharedChannel.subscribe()
-  }
+function ensureChannel() {
+  if (sharedChannel) return sharedChannel
+
+  const supabase = createClient()
+  sharedChannel = supabase.channel(PRESENCE_CHANNEL, {
+    config: { presence: { key: "" } },
+  })
+
+  // All "on" listeners must be registered before subscribe() is called,
+  // so a single shared "sync" handler fans out to every consumer.
+  sharedChannel.on("presence", { event: "sync" }, () => {
+    listeners.forEach((fn) => fn())
+  })
+
+  sharedChannel.subscribe((status) => {
+    if (status === "SUBSCRIBED") {
+      subscribed = true
+      pendingTracks.forEach((fn) => fn())
+      pendingTracks.length = 0
+    }
+  })
+
   return sharedChannel
 }
 
@@ -24,6 +41,9 @@ function release() {
     const supabase = createClient()
     supabase.removeChannel(sharedChannel)
     sharedChannel = null
+    subscribed = false
+    pendingTracks.length = 0
+    listeners.clear()
   }
 }
 
@@ -33,10 +53,15 @@ function release() {
  * cleanup around for as long as the user is signed in.
  */
 export function joinPresence(userId: string) {
-  const channel = getSharedChannel()
+  const channel = ensureChannel()
   refCount++
 
-  channel.track({ user_id: userId, online_at: new Date().toISOString() })
+  const doTrack = () => {
+    channel.track({ user_id: userId, online_at: new Date().toISOString() })
+  }
+
+  if (subscribed) doTrack()
+  else pendingTracks.push(doTrack)
 
   return () => release()
 }
@@ -46,7 +71,7 @@ export function joinPresence(userId: string) {
  * of currently-online user IDs whenever presence changes.
  */
 export function subscribeToOnlineUsers(onChange: (onlineIds: Set<string>) => void) {
-  const channel = getSharedChannel()
+  const channel = ensureChannel()
   refCount++
 
   const emit = () => {
@@ -60,12 +85,11 @@ export function subscribeToOnlineUsers(onChange: (onlineIds: Set<string>) => voi
     onChange(ids)
   }
 
-  channel
-    .on("presence", { event: "sync" }, emit)
-    .on("presence", { event: "join" }, emit)
-    .on("presence", { event: "leave" }, emit)
+  listeners.add(emit)
+  if (subscribed) emit()
 
-  emit()
-
-  return () => release()
+  return () => {
+    listeners.delete(emit)
+    release()
+  }
 }
