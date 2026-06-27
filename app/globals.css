@@ -140,3 +140,11 @@
   }
 }
 
+.chat-scroll {
+  scrollbar-width: none;
+}
+
+.chat-scroll::-webkit-scrollbar {
+  display: none;
+}
+
