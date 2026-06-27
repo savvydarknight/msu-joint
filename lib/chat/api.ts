@@ -97,6 +97,7 @@ export async function sendMessage(params: {
   attachmentUrl?: string
   attachmentType?: "image" | "video" | "file"
   attachmentName?: string
+  replyToMessageId?: string
 }) {
   const supabase = createClient()
   const { data, error } = await supabase
@@ -108,6 +109,7 @@ export async function sendMessage(params: {
       attachment_url: params.attachmentUrl || null,
       attachment_type: params.attachmentType || null,
       attachment_name: params.attachmentName || null,
+      reply_to_message_id: params.replyToMessageId || null,
     })
     .select("*")
     .single()
