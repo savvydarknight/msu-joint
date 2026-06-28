@@ -27,7 +27,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { MessageSquare, Trash2, Loader2, Check, CheckCheck, Flag, X } from "lucide-react"
+import { MessageSquare, Trash2, Loader2, Check, CheckCheck, Flag, X, MoreVertical } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 function getInitials(name: string) {
   if (!name) return "U"
@@ -197,26 +203,26 @@ export default function ChatsPage() {
               </Button>
               <span className="font-medium">{selectedIds.size} selected</span>
             </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 text-muted-foreground"
-                onClick={() => setReportConfirmOpen(true)}
-                aria-label="Report selected"
-              >
-                <Flag className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 text-destructive"
-                onClick={() => setDeleteConfirmOpen(true)}
-                aria-label="Delete selected"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Selection actions">
+                  <MoreVertical className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setReportConfirmOpen(true)} className="gap-2 cursor-pointer">
+                  <Flag className="h-4 w-4" />
+                  Report
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setDeleteConfirmOpen(true)}
+                  className="gap-2 cursor-pointer text-destructive focus:text-destructive"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         ) : (
           <h1 className="text-3xl font-bold tracking-tight">Chats</h1>
