@@ -108,67 +108,70 @@ function isPdf(name?: string | null, url?: string) {
 function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: () => void }) {
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-none w-screen h-screen sm:h-[90vh] sm:max-w-4xl border-none bg-black/95 p-0 flex items-center justify-center [&>button:last-child]:hidden">
+      <DialogContent className="max-w-none w-screen h-screen sm:h-[90vh] sm:max-w-4xl border-none bg-black p-0 flex flex-col gap-0 [&>button]:hidden">
         {item && (
           <>
-            <div className="absolute top-3 right-3 z-50 flex items-center gap-2">
-              <a href={item.url} download={item.name || undefined}>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full bg-black/50 text-white hover:bg-black/70"
-                  aria-label="Download"
-                >
-                  <Download className="h-5 w-5" />
-                </Button>
-              </a>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onClose}
-                className="rounded-full bg-black/50 text-white hover:bg-black/70"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-
-            {item.type === "image" && (
-              <img
-                src={item.url}
-                alt={item.name || "Image"}
-                className="max-h-full max-w-full w-auto h-auto object-contain"
-              />
-            )}
-            {item.type === "video" && (
-              <video
-                src={item.url}
-                controls
-                autoPlay
-                playsInline
-                className="max-h-full max-w-full w-auto h-auto"
-              />
-            )}
-            {item.type === "pdf" && (
-              <iframe
-                src={item.url}
-                title={item.name || "PDF preview"}
-                className="w-full h-full bg-white"
-              />
-            )}
-            {item.type === "unsupported" && (
-              <div className="flex flex-col items-center gap-3 text-center px-6 text-white">
-                <FileType2 className="h-10 w-10 text-white/70" />
-                <p className="font-medium">{item.name || "File"}</p>
-                <p className="text-sm text-white/70">This file can't be previewed in the browser.</p>
+            <div className="flex items-center justify-between gap-2 bg-zinc-900 px-3 py-2 shrink-0">
+              <p className="text-sm text-white/80 truncate">{item.name || "Preview"}</p>
+              <div className="flex items-center gap-1 shrink-0">
                 <a href={item.url} download={item.name || undefined}>
-                  <Button variant="secondary" className="mt-1 gap-2">
-                    <Download className="h-4 w-4" />
-                    Download
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="rounded-full text-white hover:bg-white/10"
+                    aria-label="Download"
+                  >
+                    <Download className="h-5 w-5" />
                   </Button>
                 </a>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={onClose}
+                  className="rounded-full text-white hover:bg-white/10"
+                  aria-label="Close"
+                >
+                  <X className="h-5 w-5" />
+                </Button>
               </div>
-            )}
+            </div>
+
+            <div className="flex-1 flex items-center justify-center overflow-hidden bg-black">
+              {item.type === "image" && (
+                <img
+                  src={item.url}
+                  alt={item.name || "Image"}
+                  className="max-h-full max-w-full w-auto h-auto object-contain"
+                />
+              )}
+              {item.type === "video" && (
+                <video
+                  src={item.url}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="max-h-full max-w-full w-auto h-auto"
+                />
+              )}
+              {item.type === "pdf" && (
+                <iframe src={item.url} title={item.name || "PDF preview"} className="w-full h-full bg-white" />
+              )}
+              {item.type === "unsupported" && (
+                <div className="flex flex-col items-center gap-3 text-center px-6 text-white">
+                  <FileType2 className="h-10 w-10 text-white/70" />
+                  <p className="font-medium">{item.name || "File"}</p>
+                  <p className="text-sm text-white/70">This file can't be previewed in the browser.</p>
+                  <a href={item.url} download={item.name || undefined}>
+                    <Button type="button" variant="secondary" className="mt-1 gap-2">
+                      <Download className="h-4 w-4" />
+                      Download
+                    </Button>
+                  </a>
+                </div>
+              )}
+            </div>
           </>
         )}
       </DialogContent>
