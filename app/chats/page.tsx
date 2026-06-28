@@ -9,6 +9,7 @@ import {
   deleteConversationForUser,
   reportConversation,
   blockUser,
+  getBlockedUserIds,
   subscribeToUserConversations,
 } from "@/lib/chat/api"
 import { subscribeToOnlineUsers } from "@/lib/chat/presence"
@@ -53,6 +54,7 @@ export default function ChatsPage() {
   const [conversations, setConversations] = useState<ConversationListItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
+  const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set())
   const [, setNowTick] = useState(0)
 
   useEffect(() => {
@@ -79,8 +81,9 @@ export default function ChatsPage() {
 
   const refresh = useCallback(async () => {
     if (!user) return
-    const data = await listConversations(user.id)
+    const [data, blocked] = await Promise.all([listConversations(user.id), getBlockedUserIds(user.id)])
     setConversations(data)
+    setBlockedIds(blocked)
     setIsLoading(false)
   }, [user])
 
@@ -200,8 +203,11 @@ export default function ChatsPage() {
     const results = await Promise.all(uniqueOtherIds.map((id) => blockUser(user.id, id)))
     const failed = results.filter((r) => r.error).length
 
-    // Also remove the now-blocked conversations from view, same as delete.
-    setConversations((prev) => prev.filter((c) => !selectedIds.has(c.id)))
+    setBlockedIds((prev) => {
+      const next = new Set(prev)
+      uniqueOtherIds.forEach((id) => next.add(id))
+      return next
+    })
     setIsProcessing(false)
     setBlockConfirmOpen(false)
     clearSelection()
@@ -215,7 +221,7 @@ export default function ChatsPage() {
     } else {
       toast({
         title: uniqueOtherIds.length > 1 ? "Users blocked" : "User blocked",
-        description: "They can no longer message you. You can unblock them anytime from Settings.",
+        description: "They can no longer message you.",
       })
     }
   }
@@ -295,6 +301,7 @@ export default function ChatsPage() {
             const isMine = conversation.lastMessageSenderId === user.id
             const isSelected = selectedIds.has(conversation.id)
             const isOtherOnline = !!conversation.otherParticipant && onlineUsers.has(conversation.otherParticipant.id)
+            const isBlocked = !!conversation.otherParticipant && blockedIds.has(conversation.otherParticipant.id)
 
             return (
               <div
@@ -353,7 +360,9 @@ export default function ChatsPage() {
                       {conversation.lastMessagePreview}
                     </p>
                     {isMine ? (
-                      conversation.lastMessageReadAt ? (
+                      isBlocked ? (
+                        <Check className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      ) : conversation.lastMessageReadAt ? (
                         <CheckCheck className="h-3.5 w-3.5 text-primary shrink-0" />
                       ) : isOtherOnline ? (
                         <CheckCheck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
