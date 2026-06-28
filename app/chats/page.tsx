@@ -44,6 +44,12 @@ export default function ChatsPage() {
   const [conversations, setConversations] = useState<ConversationListItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
+  const [, setNowTick] = useState(0)
+
+  useEffect(() => {
+    const interval = setInterval(() => setNowTick((t) => t + 1), 1000)
+    return () => clearInterval(interval)
+  }, [])
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const isSelecting = selectedIds.size > 0
@@ -263,7 +269,7 @@ export default function ChatsPage() {
                 onPointerCancel={handlePressEnd}
                 onContextMenu={(e) => e.preventDefault()}
                 className={`flex items-center gap-3 py-3 transition-colors rounded-md px-2 -mx-2 select-none cursor-pointer ${
-                  isSelected ? "bg-primary/10" : "hover:bg-accent/50"
+                  isSelected ? "bg-primary/20 ring-1 ring-inset ring-primary/40" : "hover:bg-accent/50"
                 }`}
                 style={{ WebkitTouchCallout: "none" }}
               >
