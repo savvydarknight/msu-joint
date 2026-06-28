@@ -94,38 +94,53 @@ function MessageBody({ text }: { text: string }) {
 const SWIPE_THRESHOLD = 60
 const SWIPE_MAX = 90
 
-type LightboxItem = { type: "image" | "video"; url: string; name?: string | null }
+type LightboxItem = {
+  type: "image" | "video" | "pdf" | "unsupported"
+  url: string
+  name?: string | null
+}
+
+function isPdf(name?: string | null, url?: string) {
+  const target = (name || url || "").toLowerCase()
+  return target.endsWith(".pdf")
+}
 
 function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: () => void }) {
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className="max-w-none w-screen h-screen sm:h-[90vh] sm:max-w-4xl border-none bg-black/95 p-0 flex items-center justify-center [&>button]:bg-black/40 [&>button]:text-white [&>button]:rounded-full [&>button]:hover:bg-black/60 [&>button]:h-9 [&>button]:w-9 [&>button]:flex [&>button]:items-center [&>button]:justify-center"
-      >
+      <DialogContent className="max-w-none w-screen h-screen sm:h-[90vh] sm:max-w-4xl border-none bg-black/95 p-0 flex items-center justify-center [&>button:last-child]:hidden">
         {item && (
           <>
-            <a
-              href={item.url}
-              download={item.name || undefined}
-              className="absolute top-3 right-14 z-10"
-            >
+            <div className="absolute top-3 right-3 z-50 flex items-center gap-2">
+              <a href={item.url} download={item.name || undefined}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-full bg-black/50 text-white hover:bg-black/70"
+                  aria-label="Download"
+                >
+                  <Download className="h-5 w-5" />
+                </Button>
+              </a>
               <Button
                 variant="ghost"
                 size="icon"
-                className="rounded-full bg-black/40 text-white hover:bg-black/60"
-                aria-label="Download"
+                onClick={onClose}
+                className="rounded-full bg-black/50 text-white hover:bg-black/70"
+                aria-label="Close"
               >
-                <Download className="h-5 w-5" />
+                <X className="h-5 w-5" />
               </Button>
-            </a>
+            </div>
 
-            {item.type === "image" ? (
+            {item.type === "image" && (
               <img
                 src={item.url}
                 alt={item.name || "Image"}
                 className="max-h-full max-w-full w-auto h-auto object-contain"
               />
-            ) : (
+            )}
+            {item.type === "video" && (
               <video
                 src={item.url}
                 controls
@@ -133,6 +148,26 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
                 playsInline
                 className="max-h-full max-w-full w-auto h-auto"
               />
+            )}
+            {item.type === "pdf" && (
+              <iframe
+                src={item.url}
+                title={item.name || "PDF preview"}
+                className="w-full h-full bg-white"
+              />
+            )}
+            {item.type === "unsupported" && (
+              <div className="flex flex-col items-center gap-3 text-center px-6 text-white">
+                <FileType2 className="h-10 w-10 text-white/70" />
+                <p className="font-medium">{item.name || "File"}</p>
+                <p className="text-sm text-white/70">This file can't be previewed in the browser.</p>
+                <a href={item.url} download={item.name || undefined}>
+                  <Button variant="secondary" className="mt-1 gap-2">
+                    <Download className="h-4 w-4" />
+                    Download
+                  </Button>
+                </a>
+              </div>
             )}
           </>
         )}
@@ -603,18 +638,23 @@ export default function ChatThreadPage() {
                       </button>
                     )}
                     {message.attachment_url && message.attachment_type === "file" && (
-                      <a
-                        href={message.attachment_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-3 rounded-xl p-2.5 mb-1 bg-background/70 border border-border/50 hover:bg-background transition-colors"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxItem({
+                            type: isPdf(message.attachment_name, message.attachment_url) ? "pdf" : "unsupported",
+                            url: message.attachment_url!,
+                            name: message.attachment_name,
+                          })
+                        }
+                        className="flex w-full items-center gap-3 rounded-xl p-2.5 mb-1 bg-background/70 border border-border/50 hover:bg-background transition-colors text-left"
                       >
                         <span className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary/10 text-primary shrink-0">
                           <FileType2 className="h-4 w-4" />
                         </span>
                         <span className="text-sm truncate flex-1">{message.attachment_name || "File"}</span>
                         <Download className="h-4 w-4 text-muted-foreground shrink-0" />
-                      </a>
+                      </button>
                     )}
                     {message.body && <MessageBody text={message.body} />}
                     <div
