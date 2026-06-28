@@ -45,5 +45,8 @@ export interface ConversationListItem {
   product: { id: string; title: string; image_url?: string } | null
   lastMessageAt: string
   lastMessagePreview: string
-  unread: boolean
+  lastMessageSenderId: string | null
+  lastMessageReadAt: string | null
+  unreadCount: number
+  isBuyer: boolean
 }
