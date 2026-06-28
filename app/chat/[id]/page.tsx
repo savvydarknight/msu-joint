@@ -20,8 +20,9 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2 } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 
 function getInitials(name: string) {
   if (!name) return "U"
@@ -92,6 +93,53 @@ function MessageBody({ text }: { text: string }) {
 
 const SWIPE_THRESHOLD = 60
 const SWIPE_MAX = 90
+
+type LightboxItem = { type: "image" | "video"; url: string; name?: string | null }
+
+function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: () => void }) {
+  return (
+    <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        className="max-w-none w-screen h-screen sm:h-[90vh] sm:max-w-4xl border-none bg-black/95 p-0 flex items-center justify-center [&>button]:bg-black/40 [&>button]:text-white [&>button]:rounded-full [&>button]:hover:bg-black/60 [&>button]:h-9 [&>button]:w-9 [&>button]:flex [&>button]:items-center [&>button]:justify-center"
+      >
+        {item && (
+          <>
+            <a
+              href={item.url}
+              download={item.name || undefined}
+              className="absolute top-3 right-14 z-10"
+            >
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full bg-black/40 text-white hover:bg-black/60"
+                aria-label="Download"
+              >
+                <Download className="h-5 w-5" />
+              </Button>
+            </a>
+
+            {item.type === "image" ? (
+              <img
+                src={item.url}
+                alt={item.name || "Image"}
+                className="max-h-full max-w-full w-auto h-auto object-contain"
+              />
+            ) : (
+              <video
+                src={item.url}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-full max-w-full w-auto h-auto"
+              />
+            )}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 function SwipeableMessage({
   isMine,
@@ -177,6 +225,7 @@ export default function ChatThreadPage() {
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [pendingPreviews, setPendingPreviews] = useState<Record<string, string>>({})
   const [replyTo, setReplyTo] = useState<MessageRow | null>(null)
+  const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -511,28 +560,60 @@ export default function ChatThreadPage() {
                       </div>
                     )}
                     {message.attachment_url && message.attachment_type === "image" && (
-                      <a href={message.attachment_url} target="_blank" rel="noopener noreferrer">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxItem({
+                            type: "image",
+                            url: message.attachment_url!,
+                            name: message.attachment_name,
+                          })
+                        }
+                        className="block mb-1 overflow-hidden rounded-xl"
+                      >
                         <Image
                           src={message.attachment_url}
                           alt={message.attachment_name || "Image"}
-                          width={240}
-                          height={240}
-                          className="rounded-lg mb-1 object-cover max-h-60 w-auto"
+                          width={280}
+                          height={280}
+                          className="object-cover max-h-64 w-auto rounded-xl transition-transform hover:scale-[1.02]"
                         />
-                      </a>
+                      </button>
                     )}
                     {message.attachment_url && message.attachment_type === "video" && (
-                      <video src={message.attachment_url} controls className="rounded-lg mb-1 max-h-60 max-w-full" />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxItem({
+                            type: "video",
+                            url: message.attachment_url!,
+                            name: message.attachment_name,
+                          })
+                        }
+                        className="relative block mb-1 overflow-hidden rounded-xl group"
+                      >
+                        <video src={message.attachment_url} className="max-h-64 w-auto rounded-xl" muted preload="metadata" />
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/30 transition-colors">
+                          <span className="flex items-center justify-center h-12 w-12 rounded-full bg-white/90 text-black">
+                            <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 ml-0.5">
+                              <path d="M8 5v14l11-7z" />
+                            </svg>
+                          </span>
+                        </span>
+                      </button>
                     )}
                     {message.attachment_url && message.attachment_type === "file" && (
                       <a
                         href={message.attachment_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 rounded-lg p-2 mb-1 bg-background/60"
+                        className="flex items-center gap-3 rounded-xl p-2.5 mb-1 bg-background/70 border border-border/50 hover:bg-background transition-colors"
                       >
-                        <FileText className="h-4 w-4 shrink-0" />
-                        <span className="text-sm truncate">{message.attachment_name || "File"}</span>
+                        <span className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary/10 text-primary shrink-0">
+                          <FileType2 className="h-4 w-4" />
+                        </span>
+                        <span className="text-sm truncate flex-1">{message.attachment_name || "File"}</span>
+                        <Download className="h-4 w-4 text-muted-foreground shrink-0" />
                       </a>
                     )}
                     {message.body && <MessageBody text={message.body} />}
@@ -701,6 +782,8 @@ export default function ChatThreadPage() {
           </div>
         </div>
       </div>
+
+      <MediaLightbox item={lightboxItem} onClose={() => setLightboxItem(null)} />
     </div>
   )
 }
