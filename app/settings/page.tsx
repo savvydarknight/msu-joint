@@ -13,11 +13,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { AlertCircle, Check, Loader2, Upload, User as UserIcon, Sun, Moon, Laptop, Ban } from "lucide-react"
+import { AlertCircle, Check, Loader2, Upload, User as UserIcon, Sun, Moon, Laptop } from "lucide-react"
 import { useAuth } from "@/lib/auth/auth-context"
 import { createClient } from "@/lib/supabase/client"
 import { uploadAvatar } from "@/lib/supabase/avatar"
-import { listBlockedUsers, unblockUser } from "@/lib/chat/api"
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -37,12 +36,6 @@ export default function SettingsPage() {
   const [securityError, setSecurityError] = useState("")
   const [securityData, setSecurityData] = useState({ newPassword: "", confirmPassword: "" })
 
-  const [blockedUsers, setBlockedUsers] = useState<
-    { id: string; name?: string; avatarUrl?: string; blockedAt: string }[]
-  >([])
-  const [isLoadingBlocked, setIsLoadingBlocked] = useState(true)
-  const [unblockingId, setUnblockingId] = useState<string | null>(null)
-
   const [formData, setFormData] = useState({
     name: "",
     username: "",
@@ -58,14 +51,6 @@ export default function SettingsPage() {
       router.push("/login")
     }
   }, [loading, user, router])
-
-  useEffect(() => {
-    if (!user) return
-    listBlockedUsers(user.id).then((list) => {
-      setBlockedUsers(list)
-      setIsLoadingBlocked(false)
-    })
-  }, [user])
 
   useEffect(() => {
     if (user) {
@@ -185,16 +170,6 @@ export default function SettingsPage() {
     setTimeout(() => setSecuritySuccess(false), 3000)
   }
 
-  const handleUnblock = async (blockedId: string) => {
-    if (!user) return
-    setUnblockingId(blockedId)
-    const { error } = await unblockUser(user.id, blockedId)
-    setUnblockingId(null)
-    if (!error) {
-      setBlockedUsers((prev) => prev.filter((b) => b.id !== blockedId))
-    }
-  }
-
   if (loading || !user) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -208,10 +183,9 @@ export default function SettingsPage() {
       <h1 className="text-3xl font-bold tracking-tight mb-6">Settings</h1>
 
       <Tabs defaultValue="profile" className="space-y-4">
-        <TabsList className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex">
+        <TabsList className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
-          <TabsTrigger value="blocked">Blocked</TabsTrigger>
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
         </TabsList>
 
@@ -359,47 +333,6 @@ export default function SettingsPage() {
               </CardFooter>
             </Card>
           </form>
-        </TabsContent>
-
-        <TabsContent value="blocked">
-          <Card>
-            <CardHeader>
-              <CardTitle>Blocked Users</CardTitle>
-              <CardDescription>People you've blocked can't message you until you unblock them</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoadingBlocked ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                </div>
-              ) : blockedUsers.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-10 text-center">
-                  <Ban className="h-8 w-8 text-muted-foreground mb-2" />
-                  <p className="text-sm text-muted-foreground">You haven't blocked anyone</p>
-                </div>
-              ) : (
-                <div className="divide-y">
-                  {blockedUsers.map((blocked) => (
-                    <div key={blocked.id} className="flex items-center gap-3 py-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarImage src={blocked.avatarUrl} alt={blocked.name || "User"} />
-                        <AvatarFallback>{getInitials(blocked.name || "")}</AvatarFallback>
-                      </Avatar>
-                      <p className="flex-1 font-medium truncate">{blocked.name || "User"}</p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleUnblock(blocked.id)}
-                        disabled={unblockingId === blocked.id}
-                      >
-                        {unblockingId === blocked.id ? "Unblocking..." : "Unblock"}
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </TabsContent>
 
         <TabsContent value="appearance">
