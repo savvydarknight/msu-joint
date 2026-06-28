@@ -12,6 +12,9 @@ import {
   sendMessage,
   markMessagesRead,
   subscribeToConversationMessages,
+  blockUser,
+  unblockUser,
+  getBlockedUserIds,
 } from "@/lib/chat/api"
 import { uploadChatAttachment } from "@/lib/chat/attachments"
 import { subscribeToOnlineUsers } from "@/lib/chat/presence"
@@ -20,7 +23,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle, Ban } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 
@@ -258,6 +261,8 @@ export default function ChatThreadPage() {
   const [messages, setMessages] = useState<MessageRow[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [notFoundOrDenied, setNotFoundOrDenied] = useState(false)
+  const [isBlockedByMe, setIsBlockedByMe] = useState(false)
+  const [isUnblocking, setIsUnblocking] = useState(false)
   const [draft, setDraft] = useState("")
   const [isSending, setIsSending] = useState(false)
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
@@ -288,6 +293,11 @@ export default function ChatThreadPage() {
         return
       }
       setConversation(convo)
+
+      const otherId = convo.buyer_id === user.id ? convo.seller_id : convo.buyer_id
+      const blockedIds = await getBlockedUserIds(user.id)
+      if (!active) return
+      setIsBlockedByMe(blockedIds.has(otherId))
 
       const { data: msgs } = await getMessages(params.id)
       if (!active) return
@@ -459,6 +469,7 @@ export default function ChatThreadPage() {
 
   const handleSend = useCallback(async () => {
     if (!user || !conversation) return
+    if (isBlockedByMe) return
     if (!draft.trim() && pendingFiles.length === 0) return
     if (draft.length > MAX_MESSAGE_LENGTH) return
 
@@ -501,7 +512,22 @@ export default function ChatThreadPage() {
     } finally {
       setIsSending(false)
     }
-  }, [user, conversation, draft, pendingFiles, replyTo])
+  }, [user, conversation, draft, pendingFiles, replyTo, isBlockedByMe])
+
+  const handleToggleBlock = async () => {
+    if (!user || !conversation) return
+    const otherId = conversation.buyer_id === user.id ? conversation.seller_id : conversation.buyer_id
+
+    setIsUnblocking(true)
+    if (isBlockedByMe) {
+      const { error } = await unblockUser(user.id, otherId)
+      if (!error) setIsBlockedByMe(false)
+    } else {
+      const { error } = await blockUser(user.id, otherId)
+      if (!error) setIsBlockedByMe(true)
+    }
+    setIsUnblocking(false)
+  }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const isEnter = e.key === "Enter" || e.keyCode === 13
@@ -736,6 +762,19 @@ export default function ChatThreadPage() {
         )}
       </div>
 
+      {isBlockedByMe ? (
+        <div className="p-3 shrink-0">
+          <button
+            type="button"
+            onClick={handleToggleBlock}
+            disabled={isUnblocking}
+            className="flex w-full items-center justify-center gap-2 rounded-3xl border bg-muted/40 px-3 py-3 max-w-2xl mx-auto text-sm text-muted-foreground hover:bg-muted/60 transition-colors disabled:opacity-60"
+          >
+            <Ban className="h-4 w-4" />
+            {isUnblocking ? "Unblocking..." : "Blocked · Tap to unblock"}
+          </button>
+        </div>
+      ) : (
       <div className="p-3 shrink-0">
         {replyTo && (
           <div className="flex items-center gap-2 mb-2 rounded-lg border-l-2 border-primary bg-muted/40 px-3 py-2 max-w-2xl mx-auto">
@@ -893,6 +932,7 @@ export default function ChatThreadPage() {
           </div>
         </div>
       </div>
+      )}
 
       <MediaLightbox item={lightboxItem} onClose={() => setLightboxItem(null)} />
     </div>
