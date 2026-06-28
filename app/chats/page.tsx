@@ -1,16 +1,23 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import type React from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth/auth-context"
-import { listConversations, deleteConversationForUser, subscribeToUserConversations } from "@/lib/chat/api"
+import {
+  listConversations,
+  deleteConversationForUser,
+  reportConversation,
+  subscribeToUserConversations,
+} from "@/lib/chat/api"
 import { subscribeToOnlineUsers } from "@/lib/chat/presence"
 import type { ConversationListItem } from "@/lib/chat/types"
 import { formatRelativeTime } from "@/utils/date-utils"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
+import { toast } from "@/components/ui/use-toast"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { MessageSquare, Trash2, Loader2 } from "lucide-react"
+import { MessageSquare, Trash2, Loader2, Check, CheckCheck, Flag, X } from "lucide-react"
 
 function getInitials(name: string) {
   if (!name) return "U"
@@ -30,19 +37,29 @@ function getInitials(name: string) {
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
 }
 
+const LONG_PRESS_MS = 450
+
 export default function ChatsPage() {
   const router = useRouter()
   const { user, loading } = useAuth()
   const [conversations, setConversations] = useState<ConversationListItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [deleteTarget, setDeleteTarget] = useState<ConversationListItem | null>(null)
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const isSelecting = selectedIds.size > 0
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const longPressFiredRef = useRef(false)
+  const pressStartPosRef = useRef<{ x: number; y: number } | null>(null)
+
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [reportConfirmOpen, setReportConfirmOpen] = useState(false)
+  const [isProcessing, setIsProcessing] = useState(false)
 
   useEffect(() => {
     const unsubscribe = subscribeToOnlineUsers(setOnlineUsers)
     return unsubscribe
   }, [])
-  const [isDeleting, setIsDeleting] = useState(false)
 
   const refresh = useCallback(async () => {
     if (!user) return
@@ -67,13 +84,93 @@ export default function ChatsPage() {
     return unsubscribe
   }, [user, refresh])
 
-  const handleDelete = async () => {
-    if (!deleteTarget || !user) return
-    setIsDeleting(true)
-    await deleteConversationForUser(deleteTarget.id, user.id, true)
-    setConversations((prev) => prev.filter((c) => c.id !== deleteTarget.id))
-    setIsDeleting(false)
-    setDeleteTarget(null)
+  const clearSelection = () => setSelectedIds(new Set())
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const handlePressStart = (e: React.PointerEvent, id: string) => {
+    longPressFiredRef.current = false
+    pressStartPosRef.current = { x: e.clientX, y: e.clientY }
+    longPressTimerRef.current = setTimeout(() => {
+      longPressFiredRef.current = true
+      toggleSelected(id)
+    }, LONG_PRESS_MS)
+  }
+
+  const handlePressMove = (e: React.PointerEvent) => {
+    const start = pressStartPosRef.current
+    if (!start || !longPressTimerRef.current) return
+    const movedX = Math.abs(e.clientX - start.x)
+    const movedY = Math.abs(e.clientY - start.y)
+    // Treat noticeable movement as a scroll/drag, not a press-and-hold.
+    if (movedX > 10 || movedY > 10) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+  }
+
+  const handlePressEnd = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    pressStartPosRef.current = null
+  }
+
+  const handleRowClick = (e: React.MouseEvent, conversation: ConversationListItem) => {
+    if (longPressFiredRef.current) {
+      // The long press already toggled selection; suppress the resulting click/navigation.
+      e.preventDefault()
+      longPressFiredRef.current = false
+      return
+    }
+    if (isSelecting) {
+      e.preventDefault()
+      toggleSelected(conversation.id)
+    }
+  }
+
+  const handleBulkDelete = async () => {
+    if (!user || selectedIds.size === 0) return
+    setIsProcessing(true)
+
+    const targets = conversations.filter((c) => selectedIds.has(c.id))
+    await Promise.all(targets.map((c) => deleteConversationForUser(c.id, user.id, c.isBuyer)))
+
+    setConversations((prev) => prev.filter((c) => !selectedIds.has(c.id)))
+    setIsProcessing(false)
+    setDeleteConfirmOpen(false)
+    clearSelection()
+  }
+
+  const handleBulkReport = async () => {
+    if (!user || selectedIds.size === 0) return
+    setIsProcessing(true)
+
+    const ids = Array.from(selectedIds)
+    const results = await Promise.all(ids.map((id) => reportConversation(id, user.id)))
+    const failed = results.filter((r) => r.error).length
+
+    setIsProcessing(false)
+    setReportConfirmOpen(false)
+    clearSelection()
+
+    if (failed > 0) {
+      toast({
+        title: "Some reports couldn't be submitted",
+        description: `${failed} of ${ids.length} failed. Please try again.`,
+        variant: "destructive",
+      })
+    } else {
+      toast({ title: "Report submitted", description: "Thanks — we'll review this." })
+    }
   }
 
   if (loading || !user) {
@@ -86,7 +183,40 @@ export default function ChatsPage() {
 
   return (
     <div className="container max-w-2xl py-8 px-6">
-      <h1 className="text-3xl font-bold tracking-tight mb-6">Chats</h1>
+      <div className="flex items-center justify-between gap-3 mb-6 min-h-9">
+        {isSelecting ? (
+          <>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="icon" className="h-9 w-9" onClick={clearSelection} aria-label="Cancel selection">
+                <X className="h-5 w-5" />
+              </Button>
+              <span className="font-medium">{selectedIds.size} selected</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 text-muted-foreground"
+                onClick={() => setReportConfirmOpen(true)}
+                aria-label="Report selected"
+              >
+                <Flag className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 text-destructive"
+                onClick={() => setDeleteConfirmOpen(true)}
+                aria-label="Delete selected"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </>
+        ) : (
+          <h1 className="text-3xl font-bold tracking-tight">Chats</h1>
+        )}
+      </div>
 
       {isLoading ? (
         <div className="space-y-3">
@@ -110,12 +240,25 @@ export default function ChatsPage() {
         </div>
       ) : (
         <div className="divide-y">
-          {conversations.map((conversation) => (
-            <div
-              key={conversation.id}
-              className="group flex items-center gap-3 py-3 transition-colors hover:bg-accent/50 rounded-md px-2 -mx-2"
-            >
-              <Link href={`/chat/${conversation.id}`} className="flex items-center gap-3 flex-1 min-w-0">
+          {conversations.map((conversation) => {
+            const isMine = conversation.lastMessageSenderId === user.id
+            const isSelected = selectedIds.has(conversation.id)
+            const isOtherOnline = !!conversation.otherParticipant && onlineUsers.has(conversation.otherParticipant.id)
+
+            return (
+              <Link
+                key={conversation.id}
+                href={isSelecting ? "#" : `/chat/${conversation.id}`}
+                onClick={(e) => handleRowClick(e, conversation)}
+                onPointerDown={(e) => handlePressStart(e, conversation.id)}
+                onPointerMove={handlePressMove}
+                onPointerUp={handlePressEnd}
+                onPointerLeave={handlePressEnd}
+                onPointerCancel={handlePressEnd}
+                className={`flex items-center gap-3 py-3 transition-colors rounded-md px-2 -mx-2 select-none ${
+                  isSelected ? "bg-primary/10" : "hover:bg-accent/50"
+                }`}
+              >
                 <div className="relative shrink-0">
                   <Avatar className="h-12 w-12">
                     <AvatarImage
@@ -124,13 +267,13 @@ export default function ChatsPage() {
                     />
                     <AvatarFallback>{getInitials(conversation.otherParticipant?.name || "")}</AvatarFallback>
                   </Avatar>
-                  {conversation.otherParticipant && onlineUsers.has(conversation.otherParticipant.id) && (
+                  {isOtherOnline && (
                     <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 ring-2 ring-background" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className={`truncate ${conversation.unread ? "font-semibold" : "font-medium"}`}>
+                    <p className={`truncate ${conversation.unreadCount > 0 ? "font-semibold" : "font-medium"}`}>
                       {conversation.otherParticipant?.name || "User"}
                     </p>
                     <span className="text-xs text-muted-foreground shrink-0">
@@ -140,44 +283,76 @@ export default function ChatsPage() {
                   {conversation.product && (
                     <p className="text-xs text-muted-foreground truncate">Re: {conversation.product.title}</p>
                   )}
-                  <p
-                    className={`text-sm truncate ${conversation.unread ? "text-foreground font-medium" : "text-muted-foreground"}`}
-                  >
-                    {conversation.lastMessagePreview}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className={`text-sm truncate ${
+                        conversation.unreadCount > 0 ? "text-foreground font-medium" : "text-muted-foreground"
+                      }`}
+                    >
+                      {isMine && <span className="text-muted-foreground">You: </span>}
+                      {conversation.lastMessagePreview}
+                    </p>
+                    {isMine ? (
+                      conversation.lastMessageReadAt ? (
+                        <CheckCheck className="h-3.5 w-3.5 text-primary shrink-0" />
+                      ) : isOtherOnline ? (
+                        <CheckCheck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      )
+                    ) : (
+                      conversation.unreadCount > 0 && (
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground shrink-0">
+                          {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
+                        </span>
+                      )
+                    )}
+                  </div>
                 </div>
-                {conversation.unread && <span className="h-2 w-2 rounded-full bg-primary shrink-0" />}
               </Link>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                onClick={() => setDeleteTarget(conversation)}
-                aria-label="Delete conversation"
-              >
-                <Trash2 className="h-4 w-4 text-muted-foreground" />
-              </Button>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete conversation?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Delete {selectedIds.size > 1 ? `${selectedIds.size} conversations` : "conversation"}?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the chat with {deleteTarget?.otherParticipant?.name} from your list. This can't be undone.
+              This removes {selectedIds.size > 1 ? "these chats" : "this chat"} from your list. This can't be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isProcessing}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
-              disabled={isDeleting}
+              onClick={handleBulkDelete}
+              disabled={isProcessing}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {isDeleting ? "Deleting..." : "Delete"}
+              {isProcessing ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={reportConfirmOpen} onOpenChange={setReportConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Report {selectedIds.size > 1 ? `${selectedIds.size} conversations` : "conversation"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              We'll review {selectedIds.size > 1 ? "these chats" : "this chat"} for a possible policy violation.
+              This doesn't delete or hide anything for you.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isProcessing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBulkReport} disabled={isProcessing}>
+              {isProcessing ? "Reporting..." : "Report"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
