@@ -2,7 +2,6 @@
 
 import type React from "react"
 import { useEffect, useRef, useState, useCallback } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth/auth-context"
 import {
@@ -124,16 +123,16 @@ export default function ChatsPage() {
     pressStartPosRef.current = null
   }
 
-  const handleRowClick = (e: React.MouseEvent, conversation: ConversationListItem) => {
+  const handleRowClick = (conversation: ConversationListItem) => {
     if (longPressFiredRef.current) {
       // The long press already toggled selection; suppress the resulting click/navigation.
-      e.preventDefault()
       longPressFiredRef.current = false
       return
     }
     if (isSelecting) {
-      e.preventDefault()
       toggleSelected(conversation.id)
+    } else {
+      router.push(`/chat/${conversation.id}`)
     }
   }
 
@@ -246,18 +245,27 @@ export default function ChatsPage() {
             const isOtherOnline = !!conversation.otherParticipant && onlineUsers.has(conversation.otherParticipant.id)
 
             return (
-              <Link
+              <div
                 key={conversation.id}
-                href={isSelecting ? "#" : `/chat/${conversation.id}`}
-                onClick={(e) => handleRowClick(e, conversation)}
+                role="button"
+                tabIndex={0}
+                onClick={() => handleRowClick(conversation)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault()
+                    handleRowClick(conversation)
+                  }
+                }}
                 onPointerDown={(e) => handlePressStart(e, conversation.id)}
                 onPointerMove={handlePressMove}
                 onPointerUp={handlePressEnd}
                 onPointerLeave={handlePressEnd}
                 onPointerCancel={handlePressEnd}
-                className={`flex items-center gap-3 py-3 transition-colors rounded-md px-2 -mx-2 select-none ${
+                onContextMenu={(e) => e.preventDefault()}
+                className={`flex items-center gap-3 py-3 transition-colors rounded-md px-2 -mx-2 select-none cursor-pointer ${
                   isSelected ? "bg-primary/10" : "hover:bg-accent/50"
                 }`}
+                style={{ WebkitTouchCallout: "none" }}
               >
                 <div className="relative shrink-0">
                   <Avatar className="h-12 w-12">
@@ -309,7 +317,7 @@ export default function ChatsPage() {
                     )}
                   </div>
                 </div>
-              </Link>
+              </div>
             )
           })}
         </div>
