@@ -20,7 +20,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2 } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 
@@ -264,6 +264,7 @@ export default function ChatThreadPage() {
   const [pendingPreviews, setPendingPreviews] = useState<Record<string, string>>({})
   const [replyTo, setReplyTo] = useState<MessageRow | null>(null)
   const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null)
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -335,6 +336,14 @@ export default function ChatThreadPage() {
 
   const scrollToBottomSmooth = () => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
+  }
+
+  const scrollToMessage = (messageId: string) => {
+    const el = document.getElementById(`message-${messageId}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: "smooth", block: "center" })
+    setHighlightedMessageId(messageId)
+    setTimeout(() => setHighlightedMessageId((current) => (current === messageId ? null : current)), 1500)
   }
 
   useEffect(() => {
@@ -575,7 +584,13 @@ export default function ChatThreadPage() {
               : null
 
             return (
-              <div key={message.id}>
+              <div
+                key={message.id}
+                id={`message-${message.id}`}
+                className={`rounded-lg transition-colors duration-500 ${
+                  highlightedMessageId === message.id ? "bg-primary/10" : ""
+                }`}
+              >
                 <SwipeableMessage isMine={isMine} onReply={() => setReplyTo(message)}>
                   <div
                     className={`max-w-[75vw] sm:max-w-[75%] rounded-2xl px-3 py-2 ${
@@ -583,19 +598,50 @@ export default function ChatThreadPage() {
                     }`}
                   >
                     {repliedMessage && (
-                      <div className="mb-1.5 rounded-lg border-l-2 border-primary/50 bg-background/40 px-2 py-1">
-                        <p className="text-xs font-medium text-muted-foreground">
-                          {repliedMessage.sender_id === user.id ? "You" : other?.name || "Them"}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {repliedMessage.body ||
-                            (repliedMessage.attachment_type === "image"
-                              ? "Photo"
-                              : repliedMessage.attachment_type === "video"
-                                ? "Video"
-                                : "File")}
-                        </p>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => scrollToMessage(repliedMessage.id)}
+                        className="flex items-center gap-2 w-full mb-1.5 rounded-lg border-l-2 border-primary/50 bg-background/40 px-2 py-1 text-left hover:bg-background/60 transition-colors"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            {repliedMessage.sender_id === user.id ? "You" : other?.name || "Them"}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                            {!repliedMessage.body && repliedMessage.attachment_type === "image" && (
+                              <ImageIcon className="h-3 w-3 shrink-0" />
+                            )}
+                            {!repliedMessage.body && repliedMessage.attachment_type === "video" && (
+                              <PlayCircle className="h-3 w-3 shrink-0" />
+                            )}
+                            {!repliedMessage.body && repliedMessage.attachment_type === "file" && (
+                              <FileType2 className="h-3 w-3 shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {repliedMessage.body ||
+                                (repliedMessage.attachment_type === "image"
+                                  ? "Photo"
+                                  : repliedMessage.attachment_type === "video"
+                                    ? "Video"
+                                    : repliedMessage.attachment_name || "File")}
+                            </span>
+                          </p>
+                        </div>
+                        {repliedMessage.attachment_type === "image" && repliedMessage.attachment_url && (
+                          <Image
+                            src={repliedMessage.attachment_url}
+                            alt=""
+                            width={32}
+                            height={32}
+                            className="h-8 w-8 rounded object-cover shrink-0"
+                          />
+                        )}
+                        {repliedMessage.attachment_type === "video" && repliedMessage.attachment_url && (
+                          <div className="relative h-8 w-8 rounded overflow-hidden shrink-0 bg-black/40">
+                            <video src={repliedMessage.attachment_url} className="h-8 w-8 object-cover" preload="metadata" />
+                          </div>
+                        )}
+                      </button>
                     )}
                     {message.attachment_url && message.attachment_type === "image" && (
                       <button
@@ -696,15 +742,36 @@ export default function ChatThreadPage() {
               <p className="text-xs font-medium text-primary">
                 Replying to {replyTo.sender_id === user.id ? "yourself" : other?.name || "them"}
               </p>
-              <p className="text-xs text-muted-foreground truncate">
-                {replyTo.body ||
-                  (replyTo.attachment_type === "image"
-                    ? "Photo"
-                    : replyTo.attachment_type === "video"
-                      ? "Video"
-                      : "File")}
+              <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                {!replyTo.body && replyTo.attachment_type === "image" && <ImageIcon className="h-3 w-3 shrink-0" />}
+                {!replyTo.body && replyTo.attachment_type === "video" && <PlayCircle className="h-3 w-3 shrink-0" />}
+                {!replyTo.body && replyTo.attachment_type === "file" && <FileType2 className="h-3 w-3 shrink-0" />}
+                <span className="truncate">
+                  {replyTo.body ||
+                    (replyTo.attachment_type === "image"
+                      ? "Photo"
+                      : replyTo.attachment_type === "video"
+                        ? "Video"
+                        : replyTo.attachment_name || "File")}
+                </span>
               </p>
             </div>
+            {replyTo.attachment_type === "image" && replyTo.attachment_url && (
+              <Image
+                src={replyTo.attachment_url}
+                alt=""
+                width={32}
+                height={32}
+                className="h-8 w-8 rounded object-cover shrink-0"
+              />
+            )}
+            {replyTo.attachment_type === "video" && replyTo.attachment_url && (
+              <video
+                src={replyTo.attachment_url}
+                className="h-8 w-8 rounded object-cover shrink-0 bg-black/40"
+                preload="metadata"
+              />
+            )}
             <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setReplyTo(null)}>
               <X className="h-3.5 w-3.5" />
             </Button>
