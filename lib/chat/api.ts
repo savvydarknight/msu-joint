@@ -35,7 +35,7 @@ export async function listConversations(userId: string): Promise<ConversationLis
 
   const { data, error } = await supabase
     .from("conversations")
-    .select(`${CONVERSATION_SELECT}, messages(body, attachment_type, created_at, sender_id, read_at)`)
+    .select(`${CONVERSATION_SELECT}, messages(id, body, attachment_type, created_at, sender_id, read_at)`)
     .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
     .order("last_message_at", { ascending: false })
 
@@ -50,10 +50,11 @@ export async function listConversations(userId: string): Promise<ConversationLis
       const isBuyer = c.buyer_id === userId
       const other = isBuyer ? c.seller : c.buyer
       const messages = (c.messages ?? []) as any[]
-      const last = messages.sort(
+      const sorted = [...messages].sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-      )[0]
-      const unread = !!last && last.sender_id !== userId && !last.read_at
+      )
+      const last = sorted[0]
+      const unreadCount = messages.filter((m) => m.sender_id !== userId && !m.read_at).length
 
       return {
         id: c.id,
@@ -63,7 +64,10 @@ export async function listConversations(userId: string): Promise<ConversationLis
         lastMessagePreview: last
           ? last.body || (last.attachment_type === "image" ? "Sent a photo" : last.attachment_type === "video" ? "Sent a video" : "Sent a file")
           : "Start the conversation",
-        unread,
+        lastMessageSenderId: last?.sender_id ?? null,
+        lastMessageReadAt: last?.read_at ?? null,
+        unreadCount,
+        isBuyer,
       } satisfies ConversationListItem
     })
 }
@@ -134,6 +138,15 @@ export async function deleteConversationForUser(conversationId: string, userId: 
     .from("conversations")
     .update({ [column]: new Date().toISOString() })
     .eq("id", conversationId)
+
+  return { error }
+}
+
+export async function reportConversation(conversationId: string, reporterId: string, reason?: string) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .from("conversation_reports")
+    .insert({ conversation_id: conversationId, reporter_id: reporterId, reason: reason || null })
 
   return { error }
 }
