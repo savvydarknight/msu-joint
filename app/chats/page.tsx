@@ -8,6 +8,7 @@ import {
   listConversations,
   deleteConversationForUser,
   reportConversation,
+  blockUser,
   subscribeToUserConversations,
 } from "@/lib/chat/api"
 import { subscribeToOnlineUsers } from "@/lib/chat/presence"
@@ -27,7 +28,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { MessageSquare, Trash2, Loader2, Check, CheckCheck, Flag, X, MoreVertical } from "lucide-react"
+import { MessageSquare, Trash2, Loader2, Check, CheckCheck, Flag, X, MoreVertical, Ban } from "lucide-react"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,6 +68,8 @@ export default function ChatsPage() {
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [reportConfirmOpen, setReportConfirmOpen] = useState(false)
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false)
+  const [reportReason, setReportReason] = useState("")
   const [isProcessing, setIsProcessing] = useState(false)
 
   useEffect(() => {
@@ -166,11 +171,12 @@ export default function ChatsPage() {
     setIsProcessing(true)
 
     const ids = Array.from(selectedIds)
-    const results = await Promise.all(ids.map((id) => reportConversation(id, user.id)))
+    const results = await Promise.all(ids.map((id) => reportConversation(id, user.id, reportReason.trim() || undefined)))
     const failed = results.filter((r) => r.error).length
 
     setIsProcessing(false)
     setReportConfirmOpen(false)
+    setReportReason("")
     clearSelection()
 
     if (failed > 0) {
@@ -181,6 +187,36 @@ export default function ChatsPage() {
       })
     } else {
       toast({ title: "Report submitted", description: "Thanks — we'll review this." })
+    }
+  }
+
+  const handleBulkBlock = async () => {
+    if (!user || selectedIds.size === 0) return
+    setIsProcessing(true)
+
+    const targets = conversations.filter((c) => selectedIds.has(c.id) && c.otherParticipant?.id)
+    const uniqueOtherIds = Array.from(new Set(targets.map((c) => c.otherParticipant.id)))
+
+    const results = await Promise.all(uniqueOtherIds.map((id) => blockUser(user.id, id)))
+    const failed = results.filter((r) => r.error).length
+
+    // Also remove the now-blocked conversations from view, same as delete.
+    setConversations((prev) => prev.filter((c) => !selectedIds.has(c.id)))
+    setIsProcessing(false)
+    setBlockConfirmOpen(false)
+    clearSelection()
+
+    if (failed > 0) {
+      toast({
+        title: "Some users couldn't be blocked",
+        description: `${failed} of ${uniqueOtherIds.length} failed. Please try again.`,
+        variant: "destructive",
+      })
+    } else {
+      toast({
+        title: uniqueOtherIds.length > 1 ? "Users blocked" : "User blocked",
+        description: "They can no longer message you. You can unblock them anytime from Settings.",
+      })
     }
   }
 
@@ -213,6 +249,10 @@ export default function ChatsPage() {
                 <DropdownMenuItem onClick={() => setReportConfirmOpen(true)} className="gap-2 cursor-pointer">
                   <Flag className="h-4 w-4" />
                   Report
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setBlockConfirmOpen(true)} className="gap-2 cursor-pointer">
+                  <Ban className="h-4 w-4" />
+                  Block
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setDeleteConfirmOpen(true)}
@@ -358,7 +398,10 @@ export default function ChatsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={reportConfirmOpen} onOpenChange={setReportConfirmOpen}>
+      <AlertDialog open={reportConfirmOpen} onOpenChange={(open) => {
+        setReportConfirmOpen(open)
+        if (!open) setReportReason("")
+      }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -369,10 +412,45 @@ export default function ChatsPage() {
               This doesn't delete or hide anything for you.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="report-reason">Reason (optional)</Label>
+            <Textarea
+              id="report-reason"
+              placeholder="What's going on?"
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              rows={3}
+              maxLength={500}
+            />
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isProcessing}>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleBulkReport} disabled={isProcessing}>
               {isProcessing ? "Reporting..." : "Report"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={blockConfirmOpen} onOpenChange={setBlockConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Block {selectedIds.size > 1 ? `${selectedIds.size} people` : "this person"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {selectedIds.size > 1 ? "They" : "This person"} won't be able to message you again until you unblock
+              from Settings.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isProcessing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBulkBlock}
+              disabled={isProcessing}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isProcessing ? "Blocking..." : "Block"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
