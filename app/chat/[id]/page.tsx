@@ -108,18 +108,18 @@ function isPdf(name?: string | null, url?: string) {
 function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: () => void }) {
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="!max-w-none !w-screen !h-[100dvh] sm:!h-[90vh] sm:!max-w-4xl !border-none !bg-black !p-0 !gap-0 !grid-cols-1 !grid-rows-[auto_1fr] !translate-x-0 !translate-y-0 !left-0 !top-0 [&>button]:hidden">
+      <DialogContent className="!max-w-none !w-screen !h-[100dvh] sm:!h-[90vh] sm:!max-w-4xl !border-none !bg-background !p-0 !gap-0 !grid-cols-1 !grid-rows-[auto_1fr] !translate-x-0 !translate-y-0 !left-0 !top-0 [&>button]:hidden">
         {item && (
           <>
-            <div className="flex items-center justify-between gap-2 bg-zinc-900 px-3 py-2 shrink-0">
-              <p className="text-sm text-white/80 truncate">{item.name || "Preview"}</p>
+            <div className="flex items-center justify-between gap-2 bg-card border-b px-3 py-2 shrink-0">
+              <p className="text-sm text-foreground/80 truncate">{item.name || "Preview"}</p>
               <div className="flex items-center gap-1 shrink-0">
                 <a href={item.url} download={item.name || undefined}>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="rounded-full text-white hover:bg-white/10"
+                    className="rounded-full text-foreground hover:bg-accent"
                     aria-label="Download"
                   >
                     <Download className="h-5 w-5" />
@@ -130,7 +130,7 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
                   variant="ghost"
                   size="icon"
                   onClick={onClose}
-                  className="rounded-full text-white hover:bg-white/10"
+                  className="rounded-full text-foreground hover:bg-accent"
                   aria-label="Close"
                 >
                   <X className="h-5 w-5" />
@@ -138,7 +138,7 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
               </div>
             </div>
 
-            <div className="min-h-0 flex items-center justify-center overflow-hidden bg-black">
+            <div className="min-h-0 flex items-center justify-center overflow-hidden bg-muted/30">
               {item.type === "image" && (
                 <img
                   src={item.url}
@@ -159,10 +159,10 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
                 <iframe src={item.url} title={item.name || "PDF preview"} className="w-full h-full bg-white" />
               )}
               {item.type === "unsupported" && (
-                <div className="flex flex-col items-center gap-3 text-center px-6 text-white">
-                  <FileType2 className="h-10 w-10 text-white/70" />
+                <div className="flex flex-col items-center gap-3 text-center px-6 text-foreground">
+                  <FileType2 className="h-10 w-10 text-muted-foreground" />
                   <p className="font-medium">{item.name || "File"}</p>
-                  <p className="text-sm text-white/70">This file can't be previewed in the browser.</p>
+                  <p className="text-sm text-muted-foreground">This file can't be previewed in the browser.</p>
                   <a href={item.url} download={item.name || undefined}>
                     <Button type="button" variant="secondary" className="mt-1 gap-2">
                       <Download className="h-4 w-4" />
@@ -505,10 +505,11 @@ export default function ChatThreadPage() {
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const isEnter = e.key === "Enter" || e.keyCode === 13
-    if (isEnter && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isEnter && (e.shiftKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
       e.preventDefault()
       handleSend()
     }
+    // Plain Enter is left alone so it inserts a newline, like a normal textarea.
   }
 
   if (loading || !user || isLoading) {
