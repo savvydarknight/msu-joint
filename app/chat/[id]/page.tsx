@@ -108,7 +108,7 @@ function isPdf(name?: string | null, url?: string) {
 function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: () => void }) {
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-none w-screen h-screen sm:h-[90vh] sm:max-w-4xl border-none bg-black p-0 flex flex-col gap-0 [&>button]:hidden">
+      <DialogContent className="!max-w-none !w-screen !h-[100dvh] sm:!h-[90vh] sm:!max-w-4xl !border-none !bg-black !p-0 !gap-0 !grid-cols-1 !grid-rows-[auto_1fr] !translate-x-0 !translate-y-0 !left-0 !top-0 [&>button]:hidden">
         {item && (
           <>
             <div className="flex items-center justify-between gap-2 bg-zinc-900 px-3 py-2 shrink-0">
@@ -138,7 +138,7 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
               </div>
             </div>
 
-            <div className="flex-1 flex items-center justify-center overflow-hidden bg-black">
+            <div className="min-h-0 flex items-center justify-center overflow-hidden bg-black">
               {item.type === "image" && (
                 <img
                   src={item.url}
