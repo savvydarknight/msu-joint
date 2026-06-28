@@ -151,6 +151,51 @@ export async function reportConversation(conversationId: string, reporterId: str
   return { error }
 }
 
+export async function blockUser(blockerId: string, blockedId: string) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .from("blocked_users")
+    .insert({ blocker_id: blockerId, blocked_id: blockedId })
+
+  return { error }
+}
+
+export async function unblockUser(blockerId: string, blockedId: string) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .from("blocked_users")
+    .delete()
+    .eq("blocker_id", blockerId)
+    .eq("blocked_id", blockedId)
+
+  return { error }
+}
+
+export async function getBlockedUserIds(blockerId: string): Promise<Set<string>> {
+  const supabase = createClient()
+  const { data } = await supabase.from("blocked_users").select("blocked_id").eq("blocker_id", blockerId)
+
+  return new Set((data ?? []).map((row) => row.blocked_id as string))
+}
+
+export async function listBlockedUsers(blockerId: string) {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .from("blocked_users")
+    .select("blocked_id, created_at, profile:blocked_id(id, name, avatar_url)")
+    .eq("blocker_id", blockerId)
+    .order("created_at", { ascending: false })
+
+  if (error || !data) return []
+
+  return (data as any[]).map((row) => ({
+    id: row.blocked_id as string,
+    blockedAt: row.created_at as string,
+    name: row.profile?.name as string | undefined,
+    avatarUrl: row.profile?.avatar_url as string | undefined,
+  }))
+}
+
 export function subscribeToConversationMessages(
   conversationId: string,
   onInsert: (message: MessageRow) => void
