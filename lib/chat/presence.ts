@@ -18,8 +18,10 @@ function ensureChannel() {
     config: { presence: { key: "" } },
   })
 
-  // All "on" listeners must be registered before subscribe() is called,
-  // so a single shared "sync" handler fans out to every consumer.
+  // All "on" listeners must be registered before subscribe() is called.
+  // A single shared "sync" handler fans out to every consumer added via
+  // subscribeToOnlineUsers, so later callers never need to call .on()
+  // again on an already-subscribed channel.
   sharedChannel.on("presence", { event: "sync" }, () => {
     listeners.forEach((fn) => fn())
   })
@@ -29,6 +31,7 @@ function ensureChannel() {
       subscribed = true
       pendingTracks.forEach((fn) => fn())
       pendingTracks.length = 0
+      listeners.forEach((fn) => fn())
     }
   })
 
