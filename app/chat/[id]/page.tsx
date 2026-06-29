@@ -312,12 +312,18 @@ export default function ChatThreadPage() {
   }, [params.id, user])
 
   useEffect(() => {
-    const unsubscribe = subscribeToConversationMessages(params.id, (message) => {
-      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]))
-      if (user && message.sender_id !== user.id) {
-        markMessagesRead(params.id, user.id)
+    const unsubscribe = subscribeToConversationMessages(
+      params.id,
+      (message) => {
+        setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]))
+        if (user && message.sender_id !== user.id) {
+          markMessagesRead(params.id, user.id)
+        }
+      },
+      (updatedMessage) => {
+        setMessages((prev) => prev.map((m) => (m.id === updatedMessage.id ? updatedMessage : m)))
       }
-    })
+    )
     return unsubscribe
   }, [params.id, user])
 
@@ -560,6 +566,7 @@ export default function ChatThreadPage() {
 
   const isBuyer = conversation.buyer_id === user.id
   const other = isBuyer ? conversation.seller : conversation.buyer
+  const isOtherOnline = !!other && onlineUsers.has(other.id)
 
   return (
     <div className="flex flex-col h-[calc(100dvh-4rem)]">
@@ -572,14 +579,14 @@ export default function ChatThreadPage() {
             <AvatarImage src={other?.avatar_url} alt={other?.name} />
             <AvatarFallback>{getInitials(other?.name || "")}</AvatarFallback>
           </Avatar>
-          {other && onlineUsers.has(other.id) && (
+          {isOtherOnline && (
             <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-background" />
           )}
         </div>
         <div className="min-w-0">
           <p className="font-medium truncate">{other?.name || "User"}</p>
           <p className="text-xs text-muted-foreground truncate">
-            {other && onlineUsers.has(other.id) ? (
+            {isOtherOnline ? (
               <span className="text-green-600 dark:text-green-400">Online</span>
             ) : (
               formatLastSeen(other?.last_seen_at) || " "
@@ -740,7 +747,13 @@ export default function ChatThreadPage() {
                     >
                       <span>{formatTime(message.created_at)}</span>
                       {isMine &&
-                        (message.read_at ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
+                        (message.read_at ? (
+                          <CheckCheck className="h-3 w-3 text-primary" />
+                        ) : isOtherOnline ? (
+                          <CheckCheck className="h-3 w-3" />
+                        ) : (
+                          <Check className="h-3 w-3" />
+                        ))}
                     </div>
                   </div>
                 </SwipeableMessage>
