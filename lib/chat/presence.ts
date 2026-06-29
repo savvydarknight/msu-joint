@@ -9,6 +9,30 @@ let subscribed = false
 let refCount = 0
 const pendingTracks: Array<() => void> = []
 const listeners = new Set<() => void>()
+const activeUserIds = new Set<string>()
+
+function trackAll() {
+  if (!sharedChannel) return
+  activeUserIds.forEach((userId) => {
+    sharedChannel!.track({ user_id: userId, online_at: new Date().toISOString() })
+  })
+}
+
+let heartbeatInterval: ReturnType<typeof setInterval> | null = null
+
+function ensureHeartbeat() {
+  if (heartbeatInterval) return
+  heartbeatInterval = setInterval(() => {
+    if (subscribed) trackAll()
+  }, 25_000)
+}
+
+function clearHeartbeat() {
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval)
+    heartbeatInterval = null
+  }
+}
 
 function ensureChannel() {
   if (sharedChannel) return sharedChannel
@@ -28,17 +52,26 @@ function ensureChannel() {
 
   sharedChannel.subscribe((status) => {
     if (status === "SUBSCRIBED") {
+      // This fires on the initial subscribe AND again after the realtime
+      // client silently reconnects (e.g. after a network blip or the tab
+      // coming back from background). Presence state is not preserved
+      // across a reconnect, so we must re-announce every active user
+      // each time, not just once.
       subscribed = true
       pendingTracks.forEach((fn) => fn())
       pendingTracks.length = 0
+      trackAll()
       listeners.forEach((fn) => fn())
+    } else {
+      subscribed = false
     }
   })
 
   return sharedChannel
 }
 
-function release() {
+function release(userId?: string) {
+  if (userId) activeUserIds.delete(userId)
   refCount = Math.max(0, refCount - 1)
   if (refCount === 0 && sharedChannel) {
     const supabase = createClient()
@@ -47,6 +80,8 @@ function release() {
     subscribed = false
     pendingTracks.length = 0
     listeners.clear()
+    activeUserIds.clear()
+    clearHeartbeat()
   }
 }
 
@@ -58,6 +93,8 @@ function release() {
 export function joinPresence(userId: string) {
   const channel = ensureChannel()
   refCount++
+  activeUserIds.add(userId)
+  ensureHeartbeat()
 
   const doTrack = () => {
     channel.track({ user_id: userId, online_at: new Date().toISOString() })
@@ -66,7 +103,7 @@ export function joinPresence(userId: string) {
   if (subscribed) doTrack()
   else pendingTracks.push(doTrack)
 
-  return () => release()
+  return () => release(userId)
 }
 
 /**
