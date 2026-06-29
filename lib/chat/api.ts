@@ -198,7 +198,8 @@ export async function listBlockedUsers(blockerId: string) {
 
 export function subscribeToConversationMessages(
   conversationId: string,
-  onInsert: (message: MessageRow) => void
+  onInsert: (message: MessageRow) => void,
+  onUpdate?: (message: MessageRow) => void
 ) {
   const supabase = createClient()
   const channel = supabase
@@ -207,6 +208,11 @@ export function subscribeToConversationMessages(
       "postgres_changes",
       { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
       (payload) => onInsert(payload.new as MessageRow)
+    )
+    .on(
+      "postgres_changes",
+      { event: "UPDATE", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
+      (payload) => onUpdate?.(payload.new as MessageRow)
     )
     .subscribe()
 
