@@ -21,7 +21,7 @@ import { toast } from "@/components/ui/use-toast"
 import { toViewProduct, type ViewProduct } from "@/lib/view-model"
 import type { ProductRow } from "@/lib/db/types"
 import { useAuth } from "@/lib/auth/auth-context"
-import { getOrCreateConversation } from "@/lib/chat/api"
+import { getOrCreateConversation, shareProductInConversation, getBlockedUserIds } from "@/lib/chat/api"
 
 export default function ProductPage() {
   const params = useParams<{ id: string }>()
@@ -109,13 +109,32 @@ export default function ProductPage() {
     }
 
     setIsStartingChat(true)
+    const blockedIds = await getBlockedUserIds(user.id)
+    if (blockedIds.has(product.seller.id)) {
+      setIsStartingChat(false)
+      toast({ title: "Can't start chat", description: "You've blocked this seller." })
+      return
+    }
+
     const { data: conversation, error } = await getOrCreateConversation(params.id, user.id, product.seller.id)
-    setIsStartingChat(false)
 
     if (error || !conversation) {
+      setIsStartingChat(false)
       toast({
         title: "Couldn't start chat",
         description: "Please try again in a moment.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    const { error: shareError } = await shareProductInConversation(conversation.id, user.id, product.id)
+    setIsStartingChat(false)
+
+    if (shareError) {
+      toast({
+        title: "Couldn't start chat",
+        description: "This seller isn't reachable right now.",
         variant: "destructive",
       })
       return

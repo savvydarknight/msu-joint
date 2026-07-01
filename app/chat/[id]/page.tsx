@@ -23,7 +23,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle, Ban } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle, Ban, Package } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 
@@ -761,20 +761,26 @@ export default function ChatThreadPage() {
                     {message.attachment_type === "product" && message.attachment_product && (
                       <Link
                         href={`/products/${message.attachment_product.id}`}
-                        className="flex w-full items-center gap-3 rounded-xl p-2.5 mb-1 bg-background/70 border border-border/50 hover:bg-background transition-colors text-left"
+                        className="block w-full rounded-xl border border-primary/30 bg-primary/5 p-2.5 mb-1 hover:bg-primary/10 transition-colors"
                       >
-                        {message.attachment_product.image_url && (
-                          <Image
-                            src={message.attachment_product.image_url}
-                            alt={message.attachment_product.title}
-                            width={40}
-                            height={40}
-                            className="h-10 w-10 rounded-lg object-cover shrink-0"
-                          />
-                        )}
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium truncate">{message.attachment_product.title}</span>
-                          <span className="block text-xs text-muted-foreground">{message.attachment_product.price_label}</span>
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-primary mb-1.5">
+                          <Package className="h-3 w-3" />
+                          Product
+                        </span>
+                        <span className="flex items-center gap-3">
+                          {message.attachment_product.image_url && (
+                            <Image
+                              src={message.attachment_product.image_url}
+                              alt={message.attachment_product.title}
+                              width={40}
+                              height={40}
+                              className="h-10 w-10 rounded-lg object-cover shrink-0"
+                            />
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-medium truncate">{message.attachment_product.title}</span>
+                            <span className="block text-xs text-muted-foreground">{message.attachment_product.price_label}</span>
+                          </span>
                         </span>
                       </Link>
                     )}

@@ -23,16 +23,7 @@ export async function getOrCreateConversation(productId: string, buyerId: string
     .eq("seller_id", sellerId)
     .maybeSingle()
 
-  if (existing) {
-    const conversation = existing as unknown as ConversationRow
-    // Re-opening chat from a different product than the thread started
-    // with — surface it as a shared-product message instead of forking
-    // a new conversation.
-    if (conversation.product_id && conversation.product_id !== productId) {
-      await shareProductInConversation(conversation.id, buyerId, productId)
-    }
-    return { data: conversation, error: null }
-  }
+  if (existing) return { data: existing as unknown as ConversationRow, error: null }
 
   const { data: created, error } = await supabase
     .from("conversations")
@@ -45,6 +36,19 @@ export async function getOrCreateConversation(productId: string, buyerId: string
 
 export async function shareProductInConversation(conversationId: string, senderId: string, productId: string) {
   const supabase = createClient()
+
+  const { data: last } = await supabase
+    .from("messages")
+    .select("attachment_type, attachment_product_id")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (last?.attachment_type === "product" && last.attachment_product_id === productId) {
+    return { data: null, error: null }
+  }
+
   const { data, error } = await supabase
     .from("messages")
     .insert({
