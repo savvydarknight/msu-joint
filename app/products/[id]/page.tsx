@@ -124,10 +124,23 @@ export default function ProductPage() {
     router.push(`/chat/${conversation.id}`)
   }
 
-  const handleReportSubmit = () => {
+  const handleReportSubmit = async () => {
     const reasonText = reportReason === "other" ? otherReasonText : reportReason
-    console.log(`Reporting product ${product.id} for reason: ${reasonText}`)
-    toast({ title: "Report submitted", description: "Thank you for your feedback. We'll review this product." })
+    try {
+      const res = await fetch(`/api/products/${product.id}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reasonText }),
+      })
+      if (!res.ok) throw new Error()
+      toast({ title: "Report submitted", description: "Thank you for your feedback. We'll review this product." })
+    } catch {
+      toast({
+        title: "Couldn't submit report",
+        description: "Please try again in a moment.",
+        variant: "destructive",
+      })
+    }
     setReportReason("prohibited")
     setOtherReasonText("")
     setIsReportDialogOpen(false)

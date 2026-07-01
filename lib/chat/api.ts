@@ -8,18 +8,31 @@ const CONVERSATION_SELECT = `
   product:product_id(id, title, image_url)
 `
 
+const MESSAGE_SELECT = `
+  *,
+  attachment_product:attachment_product_id(id, title, price_label, image_url)
+`
+
 export async function getOrCreateConversation(productId: string, buyerId: string, sellerId: string) {
   const supabase = createClient()
 
   const { data: existing } = await supabase
     .from("conversations")
     .select(CONVERSATION_SELECT)
-    .eq("product_id", productId)
     .eq("buyer_id", buyerId)
     .eq("seller_id", sellerId)
     .maybeSingle()
 
-  if (existing) return { data: existing as unknown as ConversationRow, error: null }
+  if (existing) {
+    const conversation = existing as unknown as ConversationRow
+    // Re-opening chat from a different product than the thread started
+    // with — surface it as a shared-product message instead of forking
+    // a new conversation.
+    if (conversation.product_id && conversation.product_id !== productId) {
+      await shareProductInConversation(conversation.id, buyerId, productId)
+    }
+    return { data: conversation, error: null }
+  }
 
   const { data: created, error } = await supabase
     .from("conversations")
@@ -28,6 +41,22 @@ export async function getOrCreateConversation(productId: string, buyerId: string
     .single()
 
   return { data: created as unknown as ConversationRow | null, error }
+}
+
+export async function shareProductInConversation(conversationId: string, senderId: string, productId: string) {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .from("messages")
+    .insert({
+      conversation_id: conversationId,
+      sender_id: senderId,
+      attachment_type: "product",
+      attachment_product_id: productId,
+    })
+    .select(MESSAGE_SELECT)
+    .single()
+
+  return { data: data as MessageRow | null, error }
 }
 
 export async function listConversations(userId: string): Promise<ConversationListItem[]> {
@@ -62,7 +91,14 @@ export async function listConversations(userId: string): Promise<ConversationLis
         product: c.product,
         lastMessageAt: c.last_message_at,
         lastMessagePreview: last
-          ? last.body || (last.attachment_type === "image" ? "Sent a photo" : last.attachment_type === "video" ? "Sent a video" : "Sent a file")
+          ? last.body ||
+            (last.attachment_type === "image"
+              ? "Sent a photo"
+              : last.attachment_type === "video"
+                ? "Sent a video"
+                : last.attachment_type === "product"
+                  ? "Shared a product"
+                  : "Sent a file")
           : "Start the conversation",
         lastMessageSenderId: last?.sender_id ?? null,
         lastMessageReadAt: last?.read_at ?? null,
@@ -87,11 +123,11 @@ export async function getMessages(conversationId: string) {
   const supabase = createClient()
   const { data, error } = await supabase
     .from("messages")
-    .select("*")
+    .select(MESSAGE_SELECT)
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true })
 
-  return { data: (data ?? []) as MessageRow[], error }
+  return { data: (data ?? []) as unknown as MessageRow[], error }
 }
 
 export async function sendMessage(params: {
@@ -115,10 +151,10 @@ export async function sendMessage(params: {
       attachment_name: params.attachmentName || null,
       reply_to_message_id: params.replyToMessageId || null,
     })
-    .select("*")
+    .select(MESSAGE_SELECT)
     .single()
 
-  return { data: data as MessageRow | null, error }
+  return { data: data as unknown as MessageRow | null, error }
 }
 
 export async function markMessagesRead(conversationId: string, readerId: string) {

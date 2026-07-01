@@ -315,7 +315,29 @@ export default function ChatThreadPage() {
     const unsubscribe = subscribeToConversationMessages(
       params.id,
       (message) => {
-        setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]))
+        if (message.attachment_type === "product" && message.attachment_product_id && !message.attachment_product) {
+          fetch(`/api/products/${message.attachment_product_id}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((product) => {
+              const hydrated = product
+                ? {
+                    ...message,
+                    attachment_product: {
+                      id: product.id,
+                      title: product.title,
+                      price_label: product.price_label,
+                      image_url: product.image_url,
+                    },
+                  }
+                : message
+              setMessages((prev) => (prev.some((m) => m.id === hydrated.id) ? prev : [...prev, hydrated]))
+            })
+            .catch(() => {
+              setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]))
+            })
+        } else {
+          setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]))
+        }
         if (user && message.sender_id !== user.id) {
           markMessagesRead(params.id, user.id)
         }
@@ -592,14 +614,6 @@ export default function ChatThreadPage() {
               formatLastSeen(other?.last_seen_at) || " "
             )}
           </p>
-          {conversation.product && (
-            <Link
-              href={`/products/${conversation.product.id}`}
-              className="text-xs text-muted-foreground hover:text-primary truncate block"
-            >
-              Re: {conversation.product.title}
-            </Link>
-          )}
         </div>
       </div>
 
@@ -651,13 +665,18 @@ export default function ChatThreadPage() {
                             {!repliedMessage.body && repliedMessage.attachment_type === "file" && (
                               <FileType2 className="h-3 w-3 shrink-0" />
                             )}
+                            {!repliedMessage.body && repliedMessage.attachment_type === "product" && (
+                              <Paperclip className="h-3 w-3 shrink-0" />
+                            )}
                             <span className="truncate">
                               {repliedMessage.body ||
                                 (repliedMessage.attachment_type === "image"
                                   ? "Photo"
                                   : repliedMessage.attachment_type === "video"
                                     ? "Video"
-                                    : repliedMessage.attachment_name || "File")}
+                                    : repliedMessage.attachment_type === "product"
+                                      ? "Product"
+                                      : repliedMessage.attachment_name || "File")}
                             </span>
                           </p>
                         </div>
@@ -739,6 +758,26 @@ export default function ChatThreadPage() {
                         <Download className="h-4 w-4 text-muted-foreground shrink-0" />
                       </button>
                     )}
+                    {message.attachment_type === "product" && message.attachment_product && (
+                      <Link
+                        href={`/products/${message.attachment_product.id}`}
+                        className="flex w-full items-center gap-3 rounded-xl p-2.5 mb-1 bg-background/70 border border-border/50 hover:bg-background transition-colors text-left"
+                      >
+                        {message.attachment_product.image_url && (
+                          <Image
+                            src={message.attachment_product.image_url}
+                            alt={message.attachment_product.title}
+                            width={40}
+                            height={40}
+                            className="h-10 w-10 rounded-lg object-cover shrink-0"
+                          />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium truncate">{message.attachment_product.title}</span>
+                          <span className="block text-xs text-muted-foreground">{message.attachment_product.price_label}</span>
+                        </span>
+                      </Link>
+                    )}
                     {message.body && <MessageBody text={message.body} />}
                     <div
                       className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
@@ -799,13 +838,16 @@ export default function ChatThreadPage() {
                 {!replyTo.body && replyTo.attachment_type === "image" && <ImageIcon className="h-3 w-3 shrink-0" />}
                 {!replyTo.body && replyTo.attachment_type === "video" && <PlayCircle className="h-3 w-3 shrink-0" />}
                 {!replyTo.body && replyTo.attachment_type === "file" && <FileType2 className="h-3 w-3 shrink-0" />}
+                {!replyTo.body && replyTo.attachment_type === "product" && <Paperclip className="h-3 w-3 shrink-0" />}
                 <span className="truncate">
                   {replyTo.body ||
                     (replyTo.attachment_type === "image"
                       ? "Photo"
                       : replyTo.attachment_type === "video"
                         ? "Video"
-                        : replyTo.attachment_name || "File")}
+                        : replyTo.attachment_type === "product"
+                          ? "Product"
+                          : replyTo.attachment_name || "File")}
                 </span>
               </p>
             </div>

@@ -25,18 +25,20 @@ export interface MessageRow {
   sender_id: string
   body: string | null
   attachment_url: string | null
-  attachment_type: "image" | "video" | "file" | null
+  attachment_type: "image" | "video" | "file" | "product" | null
   attachment_name: string | null
+  attachment_product_id: string | null
   read_at: string | null
   created_at: string
   reply_to_message_id: string | null
+  attachment_product?: { id: string; title: string; price_label: string; image_url?: string } | null
 }
 
 export interface ReplyPreview {
   id: string
   sender_id: string
   body: string | null
-  attachment_type: "image" | "video" | "file" | null
+  attachment_type: "image" | "video" | "file" | "product" | null
 }
 
 export interface ConversationListItem {

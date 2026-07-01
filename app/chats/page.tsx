@@ -347,9 +347,6 @@ export default function ChatsPage() {
                       {formatRelativeTime(conversation.lastMessageAt)}
                     </span>
                   </div>
-                  {conversation.product && (
-                    <p className="text-xs text-muted-foreground truncate">Re: {conversation.product.title}</p>
-                  )}
                   <div className="flex items-center justify-between gap-2">
                     <p
                       className={`text-sm truncate ${
