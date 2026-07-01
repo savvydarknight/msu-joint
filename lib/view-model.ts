@@ -1,5 +1,6 @@
 import { formatRelativeTime } from "@/utils/date-utils"
 import type { ProductRow, CategoryRow } from "@/lib/db/types"
+import { getCategoryFieldDefs, getCategoryFieldLabel } from "@/lib/category-fields"
 
 export interface ViewProduct {
   id: string
@@ -12,6 +13,7 @@ export interface ViewProduct {
   category: string // slug
   categoryName: string
   condition?: string
+  categoryFields: { key: string; label: string; value: string }[]
   location: string
   date: string
   postedAt: Date
@@ -39,6 +41,13 @@ export function toViewProduct(row: ProductRow, categories: CategoryRow[] = []): 
     category: row.category,
     categoryName,
     condition: row.condition,
+    categoryFields: getCategoryFieldDefs(row.category)
+      .filter((f) => row.category_fields?.[f.key])
+      .map((f) => ({
+        key: f.key,
+        label: f.label,
+        value: getCategoryFieldLabel(row.category, f.key, row.category_fields![f.key]),
+      })),
     location: row.location ?? "",
     date: formatRelativeTime(new Date(row.created_at)),
     postedAt: new Date(row.created_at),

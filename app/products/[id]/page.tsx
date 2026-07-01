@@ -175,10 +175,15 @@ export default function ProductPage() {
             </div>
           </div>
 
-          {product.condition && (
-            <Badge variant="outline" className="w-fit">
-              {product.condition}
-            </Badge>
+          {(product.condition || product.categoryFields.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {product.condition && <Badge variant="outline">{product.condition}</Badge>}
+              {product.categoryFields.map((f) => (
+                <Badge key={f.key} variant="outline">
+                  {f.label}: {f.value}
+                </Badge>
+              ))}
+            </div>
           )}
 
           <Separator />

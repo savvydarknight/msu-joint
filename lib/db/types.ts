@@ -40,6 +40,7 @@ export interface ProductRow {
   views: number
   whatsapp?: string
   phone?: string
+  category_fields?: Record<string, string>
   created_at: string
   updated_at: string
   seller?: SellerInfo
