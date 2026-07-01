@@ -109,38 +109,46 @@ export default function ProductPage() {
     }
 
     setIsStartingChat(true)
-    const blockedIds = await getBlockedUserIds(user.id)
-    if (blockedIds.has(product.seller.id)) {
-      setIsStartingChat(false)
-      toast({ title: "Can't start chat", description: "You've blocked this seller." })
-      return
-    }
+    try {
+      const blockedIds = await getBlockedUserIds(user.id)
+      if (blockedIds.has(product.seller.id)) {
+        toast({ title: "Can't start chat", description: "You've blocked this seller." })
+        return
+      }
 
-    const { data: conversation, error } = await getOrCreateConversation(params.id, user.id, product.seller.id)
+      const { data: conversation, error } = await getOrCreateConversation(params.id, user.id, product.seller.id)
+      if (error || !conversation) {
+        console.error("getOrCreateConversation failed", error)
+        toast({
+          title: "Couldn't start chat",
+          description: "Please try again in a moment.",
+          variant: "destructive",
+        })
+        return
+      }
 
-    if (error || !conversation) {
-      setIsStartingChat(false)
+      const { error: shareError } = await shareProductInConversation(conversation.id, user.id, product.id)
+      if (shareError) {
+        console.error("shareProductInConversation failed", shareError)
+        toast({
+          title: "Couldn't start chat",
+          description: "This seller isn't reachable right now.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      router.push(`/chat/${conversation.id}`)
+    } catch (err) {
+      console.error("handleStartChat threw", err)
       toast({
         title: "Couldn't start chat",
-        description: "Please try again in a moment.",
+        description: "Something went wrong. Please try again.",
         variant: "destructive",
       })
-      return
+    } finally {
+      setIsStartingChat(false)
     }
-
-    const { error: shareError } = await shareProductInConversation(conversation.id, user.id, product.id)
-    setIsStartingChat(false)
-
-    if (shareError) {
-      toast({
-        title: "Couldn't start chat",
-        description: "This seller isn't reachable right now.",
-        variant: "destructive",
-      })
-      return
-    }
-
-    router.push(`/chat/${conversation.id}`)
   }
 
   const handleReportSubmit = async () => {
