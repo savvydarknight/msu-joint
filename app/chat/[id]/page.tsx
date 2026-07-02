@@ -59,6 +59,19 @@ const MAX_IMAGES_PER_SEND = 7
 const MAX_FILE_SIZE = 4 * 1024 * 1024 // 4MB
 const MAX_FILES_PER_SEND = 3
 
+function formatDaySeparator(iso: string) {
+  const date = new Date(iso)
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+
+  if (sameDay(date, today)) return "Today"
+  if (sameDay(date, yesterday)) return "Yesterday"
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+}
+
 function MessageBody({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false)
   const isLong = text.length > TRUNCATE_LENGTH
@@ -625,14 +638,27 @@ export default function ChatThreadPage() {
             </p>
           )}
 
-          {messages.map((message) => {
+          {messages.map((message, index) => {
             const isMine = message.sender_id === user.id
             const repliedMessage = message.reply_to_message_id
               ? messages.find((m) => m.id === message.reply_to_message_id)
               : null
+            const previousMessage = index > 0 ? messages[index - 1] : null
+            const showDaySeparator =
+              !previousMessage ||
+              new Date(previousMessage.created_at).toDateString() !== new Date(message.created_at).toDateString()
+            const daySeparator = showDaySeparator ? (
+              <div key={`sep-${message.id}`} className="flex items-center justify-center py-2">
+                <span className="text-xs text-muted-foreground bg-muted rounded-full px-3 py-1">
+                  {formatDaySeparator(message.created_at)}
+                </span>
+              </div>
+            ) : null
 
             return (
-              <div
+              <div key={`row-${message.id}`}>
+                {daySeparator}
+                <div
                 key={message.id}
                 id={`message-${message.id}`}
                 className={`rounded-lg transition-colors duration-500 ${
@@ -802,6 +828,7 @@ export default function ChatThreadPage() {
                     </div>
                   </div>
                 </SwipeableMessage>
+              </div>
               </div>
             )
           })}

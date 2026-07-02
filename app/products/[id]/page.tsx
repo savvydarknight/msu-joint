@@ -108,31 +108,41 @@ export default function ProductPage() {
       return
     }
 
+    const withTimeout = <T,>(promise: Promise<T>, label: string) =>
+      Promise.race([
+        promise,
+        new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`Timed out: ${label}`)), 8000)),
+      ])
+
     setIsStartingChat(true)
     try {
-      const blockedIds = await getBlockedUserIds(user.id)
+      const blockedIds = await withTimeout(getBlockedUserIds(user.id), "checking blocked users")
       if (blockedIds.has(product.seller.id)) {
         toast({ title: "Can't start chat", description: "You've blocked this seller." })
         return
       }
 
-      const { data: conversation, error } = await getOrCreateConversation(params.id, user.id, product.seller.id)
+      const { data: conversation, error } = await withTimeout(
+        getOrCreateConversation(params.id, user.id, product.seller.id),
+        "creating conversation"
+      )
       if (error || !conversation) {
-        console.error("getOrCreateConversation failed", error)
         toast({
           title: "Couldn't start chat",
-          description: "Please try again in a moment.",
+          description: error?.message || "Please try again in a moment.",
           variant: "destructive",
         })
         return
       }
 
-      const { error: shareError } = await shareProductInConversation(conversation.id, user.id, product.id)
+      const { error: shareError } = await withTimeout(
+        shareProductInConversation(conversation.id, user.id, product.id),
+        "sharing product"
+      )
       if (shareError) {
-        console.error("shareProductInConversation failed", shareError)
         toast({
           title: "Couldn't start chat",
-          description: "This seller isn't reachable right now.",
+          description: shareError.message || "This seller isn't reachable right now.",
           variant: "destructive",
         })
         return
@@ -140,10 +150,9 @@ export default function ProductPage() {
 
       router.push(`/chat/${conversation.id}`)
     } catch (err) {
-      console.error("handleStartChat threw", err)
       toast({
         title: "Couldn't start chat",
-        description: "Something went wrong. Please try again.",
+        description: err instanceof Error ? err.message : "Something went wrong. Please try again.",
         variant: "destructive",
       })
     } finally {
