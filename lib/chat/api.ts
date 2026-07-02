@@ -16,14 +16,18 @@ const MESSAGE_SELECT = `
 export async function getOrCreateConversation(productId: string, buyerId: string, sellerId: string) {
   const supabase = createClient()
 
-  const { data: existing } = await supabase
+  const { data: existingRows, error: lookupError } = await supabase
     .from("conversations")
     .select(CONVERSATION_SELECT)
     .eq("buyer_id", buyerId)
     .eq("seller_id", sellerId)
-    .maybeSingle()
+    .order("created_at", { ascending: true })
+    .limit(1)
 
-  if (existing) return { data: existing as unknown as ConversationRow, error: null }
+  if (lookupError) return { data: null, error: lookupError }
+  if (existingRows && existingRows.length > 0) {
+    return { data: existingRows[0] as unknown as ConversationRow, error: null }
+  }
 
   const { data: created, error } = await supabase
     .from("conversations")
