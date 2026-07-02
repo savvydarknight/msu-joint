@@ -1026,7 +1026,7 @@ export default function ChatThreadPage() {
             placeholder="Type a message..."
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
-            className="resize-none min-h-[18px] max-h-[77px] bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="resize-none min-h-[18px] max-h-[55px] bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{ border: "none", outline: "none", boxShadow: "none" }}
           />
           {draft.length > MAX_MESSAGE_LENGTH - 200 && (
