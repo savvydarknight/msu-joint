@@ -703,7 +703,13 @@ export default function ChatThreadPage() {
                   highlightedMessageId === message.id ? "bg-primary/10" : ""
                 }`}
               >
-                <SwipeableMessage isMine={isMine} onReply={() => setReplyTo(message)}>
+                <SwipeableMessage
+                  isMine={isMine}
+                  onReply={() => {
+                    setReplyTo(message)
+                    textareaRef.current?.focus()
+                  }}
+                >
                   <div
                     className={`max-w-[75vw] sm:max-w-[75%] rounded-2xl px-3 py-2 ${
                       isMine ? "bg-primary/15 text-foreground" : "bg-muted/60 text-foreground"
@@ -1020,7 +1026,7 @@ export default function ChatThreadPage() {
             placeholder="Type a message..."
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
-            className="resize-none min-h-[22px] max-h-24 bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="resize-none min-h-[18px] max-h-[77px] bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{ border: "none", outline: "none", boxShadow: "none" }}
           />
           {draft.length > MAX_MESSAGE_LENGTH - 200 && (
