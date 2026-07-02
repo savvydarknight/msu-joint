@@ -174,12 +174,30 @@ export async function markMessagesRead(conversationId: string, readerId: string)
 export async function deleteConversationForUser(conversationId: string, userId: string, isBuyer: boolean) {
   const supabase = createClient()
   const column = isBuyer ? "buyer_deleted_at" : "seller_deleted_at"
-  const { error } = await supabase
+  const otherColumn = isBuyer ? "seller_deleted_at" : "buyer_deleted_at"
+
+  const { data: updated, error } = await supabase
     .from("conversations")
     .update({ [column]: new Date().toISOString() })
     .eq("id", conversationId)
+    .select(otherColumn)
+    .single()
 
-  return { error }
+  if (error) return { error }
+
+  const otherAlreadyDeleted = Boolean((updated as Record<string, string | null>)[otherColumn])
+  if (otherAlreadyDeleted) {
+    try {
+      await fetch("/api/chat/archive-conversation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId }),
+      })
+    } catch {
+    }
+  }
+
+  return { error: null }
 }
 
 export async function reportConversation(conversationId: string, reporterId: string, reason?: string) {

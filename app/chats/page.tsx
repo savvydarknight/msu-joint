@@ -388,7 +388,9 @@ export default function ChatsPage() {
               Delete {selectedIds.size > 1 ? `${selectedIds.size} conversations` : "conversation"}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes {selectedIds.size > 1 ? "these chats" : "this chat"} from your list. This can't be undone.
+              This removes {selectedIds.size > 1 ? "these conversations" : "this conversation"} from your list.
+              If the other person hasn't deleted it too, they'll still see it. Once both sides delete, it's
+              gone for good and any files in it are permanently removed.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
