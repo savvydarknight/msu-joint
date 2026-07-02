@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useEffect, useRef, useState, useCallback } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
 import { useAuth } from "@/lib/auth/auth-context"
@@ -268,6 +268,7 @@ function SwipeableMessage({
 export default function ChatThreadPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { user, loading } = useAuth()
 
   const [conversation, setConversation] = useState<ConversationRow | null>(null)
@@ -280,6 +281,12 @@ export default function ChatThreadPage() {
   const [isSending, setIsSending] = useState(false)
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [pendingPreviews, setPendingPreviews] = useState<Record<string, string>>({})
+  const [pendingProduct, setPendingProduct] = useState<{
+    id: string
+    title: string
+    price_label: string
+    image_url?: string
+  } | null>(null)
   const [replyTo, setReplyTo] = useState<MessageRow | null>(null)
   const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null)
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null)
@@ -293,6 +300,26 @@ export default function ChatThreadPage() {
   useEffect(() => {
     if (!loading && !user) router.push("/login")
   }, [loading, user, router])
+
+  useEffect(() => {
+    const productId = searchParams.get("share_product")
+    if (!productId) return
+    fetch(`/api/products/${productId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((product) => {
+        if (product) {
+          setPendingProduct({
+            id: product.id,
+            title: product.title,
+            price_label: product.price_label,
+            image_url: product.image_url,
+          })
+        }
+      })
+      .finally(() => {
+        router.replace(`/chat/${params.id}`)
+      })
+  }, [searchParams, params.id, router])
 
   useEffect(() => {
     let active = true
@@ -511,12 +538,22 @@ export default function ChatThreadPage() {
   const handleSend = useCallback(async () => {
     if (!user || !conversation) return
     if (isBlockedByMe) return
-    if (!draft.trim() && pendingFiles.length === 0) return
+    if (!draft.trim() && pendingFiles.length === 0 && !pendingProduct) return
     if (draft.length > MAX_MESSAGE_LENGTH) return
 
     setIsSending(true)
     try {
-      if (pendingFiles.length === 0) {
+      if (pendingProduct) {
+        const { error } = await sendMessage({
+          conversationId: conversation.id,
+          senderId: user.id,
+          body: draft.trim() || undefined,
+          attachmentType: "product",
+          attachmentProductId: pendingProduct.id,
+          replyToMessageId: replyTo?.id,
+        })
+        if (error) throw new Error(error.message)
+      } else if (pendingFiles.length === 0) {
         const { error } = await sendMessage({
           conversationId: conversation.id,
           senderId: user.id,
@@ -543,6 +580,7 @@ export default function ChatThreadPage() {
 
       setDraft("")
       clearPendingFiles()
+      setPendingProduct(null)
       setReplyTo(null)
     } catch (err) {
       toast({
@@ -553,7 +591,7 @@ export default function ChatThreadPage() {
     } finally {
       setIsSending(false)
     }
-  }, [user, conversation, draft, pendingFiles, replyTo, isBlockedByMe])
+  }, [user, conversation, draft, pendingFiles, pendingProduct, replyTo, isBlockedByMe])
 
   const handleToggleBlock = async () => {
     if (!user || !conversation) return
@@ -906,6 +944,27 @@ export default function ChatThreadPage() {
           </div>
         )}
 
+        {pendingProduct && (
+          <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-2 mb-2 max-w-2xl mx-auto">
+            {pendingProduct.image_url && (
+              <Image
+                src={pendingProduct.image_url}
+                alt={pendingProduct.title}
+                width={32}
+                height={32}
+                className="h-8 w-8 rounded object-cover shrink-0"
+              />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium truncate">{pendingProduct.title}</span>
+              <span className="block text-xs text-muted-foreground">{pendingProduct.price_label}</span>
+            </span>
+            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setPendingProduct(null)}>
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+
         {pendingFiles.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-2 max-w-2xl mx-auto">
             {pendingFiles.map((file) => {
@@ -961,7 +1020,7 @@ export default function ChatThreadPage() {
             placeholder="Type a message..."
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
-            className="resize-none min-h-[29px] max-h-32 bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="resize-none min-h-[22px] max-h-24 bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{ border: "none", outline: "none", boxShadow: "none" }}
           />
           {draft.length > MAX_MESSAGE_LENGTH - 200 && (
@@ -1012,7 +1071,7 @@ export default function ChatThreadPage() {
               size="icon"
               className="shrink-0 h-9 w-9 rounded-full"
               onClick={handleSend}
-              disabled={isSending || (!draft.trim() && pendingFiles.length === 0)}
+              disabled={isSending || (!draft.trim() && pendingFiles.length === 0 && !pendingProduct)}
               aria-label="Send message"
             >
               {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
