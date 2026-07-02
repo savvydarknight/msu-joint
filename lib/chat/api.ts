@@ -38,35 +38,6 @@ export async function getOrCreateConversation(productId: string, buyerId: string
   return { data: created as unknown as ConversationRow | null, error }
 }
 
-export async function shareProductInConversation(conversationId: string, senderId: string, productId: string) {
-  const supabase = createClient()
-
-  const { data: last } = await supabase
-    .from("messages")
-    .select("attachment_type, attachment_product_id")
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  if (last?.attachment_type === "product" && last.attachment_product_id === productId) {
-    return { data: null, error: null }
-  }
-
-  const { data, error } = await supabase
-    .from("messages")
-    .insert({
-      conversation_id: conversationId,
-      sender_id: senderId,
-      attachment_type: "product",
-      attachment_product_id: productId,
-    })
-    .select(MESSAGE_SELECT)
-    .single()
-
-  return { data: data as MessageRow | null, error }
-}
-
 export async function listConversations(userId: string): Promise<ConversationListItem[]> {
   const supabase = createClient()
 
@@ -143,8 +114,9 @@ export async function sendMessage(params: {
   senderId: string
   body?: string
   attachmentUrl?: string
-  attachmentType?: "image" | "video" | "file"
+  attachmentType?: "image" | "video" | "file" | "product"
   attachmentName?: string
+  attachmentProductId?: string
   replyToMessageId?: string
 }) {
   const supabase = createClient()
@@ -157,6 +129,7 @@ export async function sendMessage(params: {
       attachment_url: params.attachmentUrl || null,
       attachment_type: params.attachmentType || null,
       attachment_name: params.attachmentName || null,
+      attachment_product_id: params.attachmentProductId || null,
       reply_to_message_id: params.replyToMessageId || null,
     })
     .select(MESSAGE_SELECT)
