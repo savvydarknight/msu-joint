@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { ProgressBar } from "@/components/progress-bar"
 import { AuthProvider } from "@/lib/auth/auth-context"
+import { UnreadChatsProvider } from "@/lib/chat/unread-context"
 import "@/styles/nprogress-custom.css"
 // Add the gallery CSS import
 import "@/styles/gallery.css"
@@ -31,6 +32,7 @@ export default function RootLayout({
       <body className={inter.className}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <AuthProvider>
+          <UnreadChatsProvider>
           <Suspense fallback={null}>
             <ProgressBar />
           </Suspense>
@@ -39,6 +41,7 @@ export default function RootLayout({
             <AppShell>{children}</AppShell>
           </div>
           <Toaster />
+          </UnreadChatsProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
