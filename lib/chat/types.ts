@@ -27,6 +27,7 @@ export interface MessageRow {
   attachment_url: string | null
   attachment_type: "image" | "video" | "file" | "product" | null
   attachment_name: string | null
+  attachment_size: number | null
   attachment_product_id: string | null
   read_at: string | null
   created_at: string
