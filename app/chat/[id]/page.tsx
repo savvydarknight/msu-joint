@@ -72,7 +72,7 @@ function formatDaySeparator(iso: string) {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
 }
 
-const PHONE_REGEX = /\+[1-9]\d{6,14}\b|0\d{9}\b|(?:\d[-\s]){6,14}\d/g
+const PHONE_REGEX = /\+254\d{9}\b|254\d{9}\b|0\d{9}\b|\+[1-9]\d{6,14}\b|(?:\d[-\s]){6,14}\d/g
 const URL_REGEX = /(https?:\/\/[^\s]+)/g
 
 function tokenizeMessage(text: string) {
@@ -232,7 +232,7 @@ function ActionSheet({
     <Dialog open={!!state} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="!max-w-sm !w-[90vw] !rounded-2xl !p-0 !gap-0 overflow-hidden [&>button]:hidden">
         <div className="px-4 py-3 border-b pr-4">
-          <p className="text-sm text-muted-foreground break-all">{state?.value}</p>
+          <p className="text-sm text-muted-foreground truncate">{state?.value}</p>
         </div>
         <div className="flex flex-col">
           {actions.map((action, i) => (
@@ -243,7 +243,7 @@ function ActionSheet({
                 action.onClick()
                 onClose()
               }}
-              className="px-4 py-3 text-sm text-center hover:bg-accent transition-colors"
+              className="px-4 py-3 text-sm text-left truncate hover:bg-accent transition-colors"
             >
               {action.label}
             </button>
@@ -270,6 +270,30 @@ type LightboxItem = {
   name?: string | null
   originX?: number
   originY?: number
+}
+
+const LARGE_MEDIA_THRESHOLD = 1.5 * 1024 * 1024
+
+function isLargeAttachment(size: number | null | undefined) {
+  return typeof size === "number" && size > LARGE_MEDIA_THRESHOLD
+}
+
+function formatFileSize(bytes: number) {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${Math.round(bytes / 1024)} KB`
+}
+
+function LargeMediaPlaceholder({ type, size }: { type: "image" | "video"; size?: number | null }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-1.5 w-[200px] h-40 bg-muted/50 rounded-xl">
+      {type === "image" ? (
+        <ImageIcon className="h-6 w-6 text-muted-foreground" />
+      ) : (
+        <PlayCircle className="h-6 w-6 text-muted-foreground" />
+      )}
+      <span className="text-xs text-muted-foreground">Tap to load{size ? ` · ${formatFileSize(size)}` : ""}</span>
+    </div>
+  )
 }
 
 function isPdf(name?: string | null, url?: string) {
@@ -800,6 +824,7 @@ export default function ChatThreadPage() {
                 attachmentUrl: attachment.url,
                 attachmentType: attachment.type,
                 attachmentName: attachment.name,
+                attachmentSize: attachment.size,
                 replyToMessageId: !firstBodyUsed ? replyTo?.id : undefined,
               })
               if (error) throw new Error(error.message)
@@ -1028,13 +1053,17 @@ export default function ChatThreadPage() {
                         }}
                         className="block mb-1 overflow-hidden rounded-xl"
                       >
-                        <Image
-                          src={message.attachment_url}
-                          alt={message.attachment_name || "Image"}
-                          width={280}
-                          height={280}
-                          className="object-cover max-h-64 w-auto rounded-xl transition-transform hover:scale-[1.02]"
-                        />
+                        {isLargeAttachment(message.attachment_size) ? (
+                          <LargeMediaPlaceholder type="image" size={message.attachment_size} />
+                        ) : (
+                          <Image
+                            src={message.attachment_url}
+                            alt={message.attachment_name || "Image"}
+                            width={280}
+                            height={280}
+                            className="object-cover max-h-64 w-auto rounded-xl transition-transform hover:scale-[1.02]"
+                          />
+                        )}
                       </button>
                     )}
                     {message.attachment_url && message.attachment_type === "video" && (
@@ -1052,14 +1081,20 @@ export default function ChatThreadPage() {
                         }}
                         className="relative block mb-1 overflow-hidden rounded-xl group"
                       >
-                        <video src={message.attachment_url} className="max-h-64 w-auto rounded-xl" muted preload="metadata" />
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/30 transition-colors">
-                          <span className="flex items-center justify-center h-12 w-12 rounded-full bg-white/90 text-black">
-                            <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 ml-0.5">
-                              <path d="M8 5v14l11-7z" />
-                            </svg>
-                          </span>
-                        </span>
+                        {isLargeAttachment(message.attachment_size) ? (
+                          <LargeMediaPlaceholder type="video" size={message.attachment_size} />
+                        ) : (
+                          <>
+                            <video src={message.attachment_url} className="max-h-64 w-auto rounded-xl" muted preload="metadata" />
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/30 transition-colors">
+                              <span className="flex items-center justify-center h-12 w-12 rounded-full bg-white/90 text-black">
+                                <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 ml-0.5">
+                                  <path d="M8 5v14l11-7z" />
+                                </svg>
+                              </span>
+                            </span>
+                          </>
+                        )}
                       </button>
                     )}
                     {message.attachment_url && message.attachment_type === "file" && (
