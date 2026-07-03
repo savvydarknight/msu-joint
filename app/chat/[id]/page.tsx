@@ -72,14 +72,82 @@ function formatDaySeparator(iso: string) {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
 }
 
-function MessageBody({ text }: { text: string }) {
+const PHONE_REGEX = /\+?254\d{9}\b|0\d{9}\b/g
+const URL_REGEX = /(https?:\/\/[^\s]+)/g
+
+function tokenizeMessage(text: string) {
+  const tokens: { type: "text" | "phone" | "url"; value: string }[] = []
+  const combined = new RegExp(`${URL_REGEX.source}|${PHONE_REGEX.source}`, "g")
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = combined.exec(text)) !== null) {
+    if (match.index > lastIndex) tokens.push({ type: "text", value: text.slice(lastIndex, match.index) })
+    const value = match[0]
+    tokens.push({ type: /^https?:\/\//.test(value) ? "url" : "phone", value })
+    lastIndex = match.index + value.length
+  }
+  if (lastIndex < text.length) tokens.push({ type: "text", value: text.slice(lastIndex) })
+  return tokens
+}
+
+function RichText({
+  text,
+  onPhoneTap,
+  onLinkTap,
+}: {
+  text: string
+  onPhoneTap: (value: string) => void
+  onLinkTap: (value: string) => void
+}) {
+  return (
+    <>
+      {tokenizeMessage(text).map((token, i) => {
+        if (token.type === "phone") {
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => onPhoneTap(token.value)}
+              className="underline decoration-dotted underline-offset-2"
+            >
+              {token.value}
+            </button>
+          )
+        }
+        if (token.type === "url") {
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => onLinkTap(token.value)}
+              className="underline decoration-dotted underline-offset-2 break-all"
+            >
+              {token.value}
+            </button>
+          )
+        }
+        return <span key={i}>{token.value}</span>
+      })}
+    </>
+  )
+}
+
+function MessageBody({
+  text,
+  onPhoneTap,
+  onLinkTap,
+}: {
+  text: string
+  onPhoneTap: (value: string) => void
+  onLinkTap: (value: string) => void
+}) {
   const [expanded, setExpanded] = useState(false)
   const isLong = text.length > TRUNCATE_LENGTH
 
   if (!isLong || expanded) {
     return (
       <p className="text-sm whitespace-pre-wrap break-words">
-        {text}
+        <RichText text={text} onPhoneTap={onPhoneTap} onLinkTap={onLinkTap} />
         {isLong && (
           <button
             type="button"
@@ -95,7 +163,7 @@ function MessageBody({ text }: { text: string }) {
 
   return (
     <p className="text-sm whitespace-pre-wrap break-words">
-      {text.slice(0, TRUNCATE_LENGTH).trimEnd()}…{" "}
+      <RichText text={text.slice(0, TRUNCATE_LENGTH).trimEnd()} onPhoneTap={onPhoneTap} onLinkTap={onLinkTap} />…{" "}
       <button
         type="button"
         onClick={() => setExpanded(true)}
@@ -104,6 +172,87 @@ function MessageBody({ text }: { text: string }) {
         see more
       </button>
     </p>
+  )
+}
+
+function normalizeKenyanPhone(raw: string) {
+  const digits = raw.replace(/[^\d]/g, "")
+  if (digits.startsWith("254")) return digits
+  if (digits.startsWith("0")) return `254${digits.slice(1)}`
+  return digits
+}
+
+function isWhatsAppLink(url: string) {
+  try {
+    const host = new URL(url).hostname
+    return host.includes("wa.me") || host.includes("whatsapp.com")
+  } catch {
+    return false
+  }
+}
+
+function ActionSheet({
+  state,
+  onClose,
+}: {
+  state: { type: "phone"; value: string } | { type: "link"; value: string } | null
+  onClose: () => void
+}) {
+  const actions =
+    state?.type === "phone"
+      ? [
+          { label: "Call", onClick: () => (window.location.href = `tel:${state.value}`) },
+          {
+            label: "Open in WhatsApp",
+            onClick: () => window.open(`https://wa.me/${normalizeKenyanPhone(state.value)}`, "_blank"),
+          },
+        ]
+      : state?.type === "link"
+        ? [
+            {
+              label: "Copy link",
+              onClick: () => {
+                navigator.clipboard.writeText(state.value)
+                toast({ title: "Link copied" })
+              },
+            },
+            ...(isWhatsAppLink(state.value)
+              ? [{ label: "Open in WhatsApp", onClick: () => (window.location.href = state.value) }]
+              : []),
+            { label: "Open in browser", onClick: () => window.open(state.value, "_blank", "noopener") },
+          ]
+        : []
+
+  return (
+    <Dialog open={!!state} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="!max-w-sm !w-[90vw] !rounded-2xl !p-0 !gap-0 overflow-hidden">
+        <div className="px-4 py-3 border-b">
+          <p className="text-sm text-muted-foreground truncate">{state?.value}</p>
+        </div>
+        <div className="flex flex-col">
+          {actions.map((action, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => {
+                action.onClick()
+                onClose()
+              }}
+              className="px-4 py-3 text-sm text-left hover:bg-accent transition-colors"
+            >
+              {action.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-3 text-sm text-left text-muted-foreground hover:bg-accent transition-colors border-t"
+          >
+            Cancel
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -353,6 +502,9 @@ export default function ChatThreadPage() {
   } | null>(null)
   const [replyTo, setReplyTo] = useState<MessageRow | null>(null)
   const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null)
+  const [actionSheet, setActionSheet] = useState<
+    { type: "phone"; value: string } | { type: "link"; value: string } | null
+  >(null)
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -953,7 +1105,13 @@ export default function ChatThreadPage() {
                         </span>
                       </Link>
                     )}
-                    {message.body && <MessageBody text={message.body} />}
+                    {message.body && (
+                      <MessageBody
+                        text={message.body}
+                        onPhoneTap={(value) => setActionSheet({ type: "phone", value })}
+                        onLinkTap={(value) => setActionSheet({ type: "link", value })}
+                      />
+                    )}
                     <div
                       className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
                         isMine ? "justify-end" : ""
@@ -982,7 +1140,8 @@ export default function ChatThreadPage() {
             size="icon"
             variant="secondary"
             onClick={scrollToBottomSmooth}
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 h-9 w-9 rounded-full shadow-md border"
+            className="absolute bottom-4 right-4 h-9 w-9 shadow-md border"
+            style={{ borderRadius: "9999px" }}
             aria-label="Scroll to latest messages"
           >
             <ChevronDown className="h-4 w-4" />
@@ -1188,6 +1347,7 @@ export default function ChatThreadPage() {
       )}
 
       <MediaLightbox item={lightboxItem} onClose={() => setLightboxItem(null)} />
+      <ActionSheet state={actionSheet} onClose={() => setActionSheet(null)} />
     </div>
   )
 }
