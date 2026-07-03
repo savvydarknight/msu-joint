@@ -15,7 +15,7 @@ export async function uploadChatAttachment(
   file: File,
   conversationId: string,
   senderId: string
-): Promise<{ url: string; type: AttachmentType; name: string }> {
+): Promise<{ url: string; type: AttachmentType; name: string; size: number }> {
   if (file.size > MAX_SIZE) {
     throw new Error("File is too large. Max size is 25MB.")
   }
@@ -32,5 +32,5 @@ export async function uploadChatAttachment(
 
   const { data: urlData } = supabase.storage.from(BUCKET).getPublicUrl(data.path)
 
-  return { url: urlData.publicUrl, type: getAttachmentType(file), name: file.name }
+  return { url: urlData.publicUrl, type: getAttachmentType(file), name: file.name, size: file.size }
 }
