@@ -1,7 +1,9 @@
+import { clsx, type ClassValue } from "clsx"
+import { twMerge } from "tailwind-merge"
 import { formatRelativeTime as formatRelativeTimeInner } from "@/utils/date-utils"
 
-export function cn(...inputs: any[]) {
-  return inputs.filter(Boolean).join(" ")
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
 }
 
 export const formatRelativeTime = formatRelativeTimeInner
