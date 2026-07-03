@@ -72,7 +72,7 @@ function formatDaySeparator(iso: string) {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
 }
 
-const PHONE_REGEX = /\+?254\d{9}\b|0\d{9}\b/g
+const PHONE_REGEX = /\+[1-9]\d{6,14}\b|0\d{9}\b|(?:\d[-\s]){6,14}\d/g
 const URL_REGEX = /(https?:\/\/[^\s]+)/g
 
 function tokenizeMessage(text: string) {
@@ -175,8 +175,9 @@ function MessageBody({
   )
 }
 
-function normalizeKenyanPhone(raw: string) {
+function normalizePhoneForWhatsApp(raw: string) {
   const digits = raw.replace(/[^\d]/g, "")
+  if (raw.trim().startsWith("+")) return digits
   if (digits.startsWith("254")) return digits
   if (digits.startsWith("0")) return `254${digits.slice(1)}`
   return digits
@@ -204,30 +205,34 @@ function ActionSheet({
           { label: "Call", onClick: () => (window.location.href = `tel:${state.value}`) },
           {
             label: "Open in WhatsApp",
-            onClick: () => window.open(`https://wa.me/${normalizeKenyanPhone(state.value)}`, "_blank"),
+            onClick: () => (window.location.href = `https://wa.me/${normalizePhoneForWhatsApp(state.value)}`),
           },
         ]
       : state?.type === "link"
         ? [
             {
               label: "Copy link",
-              onClick: () => {
-                navigator.clipboard.writeText(state.value)
-                toast({ title: "Link copied" })
+              onClick: async () => {
+                try {
+                  await navigator.clipboard.writeText(state.value)
+                  toast({ title: "Link copied" })
+                } catch {
+                  toast({ title: "Couldn't copy link", variant: "destructive" })
+                }
               },
             },
             ...(isWhatsAppLink(state.value)
               ? [{ label: "Open in WhatsApp", onClick: () => (window.location.href = state.value) }]
               : []),
-            { label: "Open in browser", onClick: () => window.open(state.value, "_blank", "noopener") },
+            { label: "Open in browser", onClick: () => window.open(state.value, "_blank") },
           ]
         : []
 
   return (
     <Dialog open={!!state} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="!max-w-sm !w-[90vw] !rounded-2xl !p-0 !gap-0 overflow-hidden">
-        <div className="px-4 py-3 border-b">
-          <p className="text-sm text-muted-foreground truncate">{state?.value}</p>
+      <DialogContent className="!max-w-sm !w-[90vw] !rounded-2xl !p-0 !gap-0 overflow-hidden [&>button]:hidden">
+        <div className="px-4 py-3 border-b pr-4">
+          <p className="text-sm text-muted-foreground break-all">{state?.value}</p>
         </div>
         <div className="flex flex-col">
           {actions.map((action, i) => (
@@ -238,7 +243,7 @@ function ActionSheet({
                 action.onClick()
                 onClose()
               }}
-              className="px-4 py-3 text-sm text-left hover:bg-accent transition-colors"
+              className="px-4 py-3 text-sm text-center hover:bg-accent transition-colors"
             >
               {action.label}
             </button>
@@ -246,7 +251,7 @@ function ActionSheet({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-3 text-sm text-left text-muted-foreground hover:bg-accent transition-colors border-t"
+            className="px-4 py-3 text-sm text-center text-muted-foreground hover:bg-accent transition-colors border-t"
           >
             Cancel
           </button>
