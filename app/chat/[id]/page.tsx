@@ -114,6 +114,8 @@ type LightboxItem = {
   type: "image" | "video" | "pdf" | "unsupported"
   url: string
   name?: string | null
+  originX?: number
+  originY?: number
 }
 
 function isPdf(name?: string | null, url?: string) {
@@ -121,26 +123,92 @@ function isPdf(name?: string | null, url?: string) {
   return target.endsWith(".pdf")
 }
 
+async function downloadWithName(url: string, name: string) {
+  const res = await fetch(url)
+  const blob = await res.blob()
+  const blobUrl = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = blobUrl
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(blobUrl)
+}
+
+function PdfFrame({ url, name }: { url: string; name?: string | null }) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    let objectUrl: string | null = null
+    fetch(url)
+      .then((res) => res.blob())
+      .then((blob) => {
+        if (!active) return
+        objectUrl = URL.createObjectURL(blob)
+        setBlobUrl(objectUrl)
+      })
+      .catch(() => active && setFailed(true))
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [url])
+
+  if (failed) {
+    return (
+      <div className="flex flex-col items-center gap-3 text-center px-6 text-foreground">
+        <FileType2 className="h-10 w-10 text-muted-foreground" />
+        <p className="font-medium">{name || "File"}</p>
+        <p className="text-sm text-muted-foreground">Couldn't load this PDF.</p>
+      </div>
+    )
+  }
+  if (!blobUrl) return <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+  return <iframe src={blobUrl} title={name || "PDF preview"} className="w-full h-full bg-white" />
+}
+
 function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: () => void }) {
+  const [downloading, setDownloading] = useState(false)
+
+  const handleDownload = async () => {
+    if (!item || downloading) return
+    setDownloading(true)
+    try {
+      await downloadWithName(item.url, item.name || "download")
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="!max-w-none !w-screen !h-[100dvh] sm:!h-[90vh] sm:!max-w-4xl !border-none !bg-background !p-0 !gap-0 !grid-cols-1 !grid-rows-[auto_1fr] !translate-x-0 !translate-y-0 !left-0 !top-0 [&>button]:hidden">
+      <DialogContent
+        style={
+          item?.originX !== undefined && item?.originY !== undefined
+            ? ({ "--tw-transform-origin": `${item.originX}px ${item.originY}px`, transformOrigin: `${item.originX}px ${item.originY}px` } as React.CSSProperties)
+            : undefined
+        }
+        className="!max-w-none !w-screen !h-[100dvh] sm:!h-[90vh] sm:!max-w-4xl !border-none !bg-background !p-0 !gap-0 !grid-cols-1 !grid-rows-[auto_1fr] !translate-x-0 !translate-y-0 !left-0 !top-0 !zoom-in-50 !slide-in-from-left-0 !slide-in-from-top-0 [&>button]:hidden"
+      >
         {item && (
           <>
             <div className="flex items-center justify-between gap-2 bg-card border-b px-3 py-2 shrink-0">
               <p className="text-sm text-foreground/80 truncate">{item.name || "Preview"}</p>
               <div className="flex items-center gap-1 shrink-0">
-                <a href={item.url} download={item.name || undefined}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="rounded-full text-foreground hover:bg-accent"
-                    aria-label="Download"
-                  >
-                    <Download className="h-5 w-5" />
-                  </Button>
-                </a>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-full text-foreground hover:bg-accent"
+                  aria-label="Download"
+                  onClick={handleDownload}
+                  disabled={downloading}
+                >
+                  {downloading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -171,20 +239,16 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
                   className="max-h-full max-w-full w-auto h-auto"
                 />
               )}
-              {item.type === "pdf" && (
-                <iframe src={item.url} title={item.name || "PDF preview"} className="w-full h-full bg-white" />
-              )}
+              {item.type === "pdf" && <PdfFrame url={item.url} name={item.name} />}
               {item.type === "unsupported" && (
                 <div className="flex flex-col items-center gap-3 text-center px-6 text-foreground">
                   <FileType2 className="h-10 w-10 text-muted-foreground" />
                   <p className="font-medium">{item.name || "File"}</p>
                   <p className="text-sm text-muted-foreground">This file can't be previewed in the browser.</p>
-                  <a href={item.url} download={item.name || undefined}>
-                    <Button type="button" variant="secondary" className="mt-1 gap-2">
-                      <Download className="h-4 w-4" />
-                      Download
-                    </Button>
-                  </a>
+                  <Button type="button" variant="secondary" className="mt-1 gap-2" onClick={handleDownload} disabled={downloading}>
+                    {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    Download
+                  </Button>
                 </div>
               )}
             </div>
@@ -562,19 +626,45 @@ export default function ChatThreadPage() {
         })
         if (error) throw new Error(error.message)
       } else {
-        for (let i = 0; i < pendingFiles.length; i++) {
-          const file = pendingFiles[i]
-          const attachment = await uploadChatAttachment(file, conversation.id, user.id)
-          const { error } = await sendMessage({
-            conversationId: conversation.id,
-            senderId: user.id,
-            body: i === 0 ? draft.trim() || undefined : undefined,
-            attachmentUrl: attachment.url,
-            attachmentType: attachment.type,
-            attachmentName: attachment.name,
-            replyToMessageId: i === 0 ? replyTo?.id : undefined,
+        const failed: File[] = []
+        let firstBodyUsed = false
+        for (const file of pendingFiles) {
+          let attempt = 0
+          let lastErr: Error | null = null
+          let sent = false
+          while (attempt < 2 && !sent) {
+            attempt++
+            try {
+              const attachment = await uploadChatAttachment(file, conversation.id, user.id)
+              const { error } = await sendMessage({
+                conversationId: conversation.id,
+                senderId: user.id,
+                body: !firstBodyUsed ? draft.trim() || undefined : undefined,
+                attachmentUrl: attachment.url,
+                attachmentType: attachment.type,
+                attachmentName: attachment.name,
+                replyToMessageId: !firstBodyUsed ? replyTo?.id : undefined,
+              })
+              if (error) throw new Error(error.message)
+              firstBodyUsed = true
+              sent = true
+            } catch (err) {
+              lastErr = err instanceof Error ? err : new Error("Upload failed")
+            }
+          }
+          if (!sent) {
+            failed.push(file)
+            if (lastErr) console.error(`Failed to send ${file.name}:`, lastErr)
+          }
+        }
+        if (failed.length > 0) {
+          setPendingFiles(failed)
+          toast({
+            title: `${failed.length} of ${pendingFiles.length} file(s) didn't send`,
+            description: failed.map((f) => f.name).join(", "),
+            variant: "destructive",
           })
-          if (error) throw new Error(error.message)
+          return
         }
       }
 
@@ -769,13 +859,16 @@ export default function ChatThreadPage() {
                     {message.attachment_url && message.attachment_type === "image" && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={(e) => {
+                          const r = e.currentTarget.getBoundingClientRect()
                           setLightboxItem({
                             type: "image",
                             url: message.attachment_url!,
                             name: message.attachment_name,
+                            originX: r.left + r.width / 2,
+                            originY: r.top + r.height / 2,
                           })
-                        }
+                        }}
                         className="block mb-1 overflow-hidden rounded-xl"
                       >
                         <Image
@@ -790,13 +883,16 @@ export default function ChatThreadPage() {
                     {message.attachment_url && message.attachment_type === "video" && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={(e) => {
+                          const r = e.currentTarget.getBoundingClientRect()
                           setLightboxItem({
                             type: "video",
                             url: message.attachment_url!,
                             name: message.attachment_name,
+                            originX: r.left + r.width / 2,
+                            originY: r.top + r.height / 2,
                           })
-                        }
+                        }}
                         className="relative block mb-1 overflow-hidden rounded-xl group"
                       >
                         <video src={message.attachment_url} className="max-h-64 w-auto rounded-xl" muted preload="metadata" />
@@ -812,13 +908,16 @@ export default function ChatThreadPage() {
                     {message.attachment_url && message.attachment_type === "file" && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={(e) => {
+                          const r = e.currentTarget.getBoundingClientRect()
                           setLightboxItem({
                             type: isPdf(message.attachment_name, message.attachment_url) ? "pdf" : "unsupported",
                             url: message.attachment_url!,
                             name: message.attachment_name,
+                            originX: r.left + r.width / 2,
+                            originY: r.top + r.height / 2,
                           })
-                        }
+                        }}
                         className="flex w-full items-center gap-3 rounded-xl p-2.5 mb-1 bg-background/70 border border-border/50 hover:bg-background transition-colors text-left"
                       >
                         <span className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary/10 text-primary shrink-0">
@@ -1075,7 +1174,8 @@ export default function ChatThreadPage() {
 
             <Button
               size="icon"
-              className="shrink-0 h-9 w-9 rounded-full"
+              className="shrink-0 h-9 w-9"
+              style={{ borderRadius: "9999px" }}
               onClick={handleSend}
               disabled={isSending || (!draft.trim() && pendingFiles.length === 0 && !pendingProduct)}
               aria-label="Send message"
