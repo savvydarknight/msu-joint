@@ -108,7 +108,7 @@ function RichText({
               key={i}
               type="button"
               onClick={() => onPhoneTap(token.value)}
-              className="underline decoration-dotted underline-offset-2"
+              className="underline decoration-dotted underline-offset-2 text-left"
             >
               {token.value}
             </button>
@@ -120,7 +120,7 @@ function RichText({
               key={i}
               type="button"
               onClick={() => onLinkTap(token.value)}
-              className="underline decoration-dotted underline-offset-2 break-all"
+              className="underline decoration-dotted underline-offset-2 break-all text-left"
             >
               {token.value}
             </button>
@@ -958,7 +958,7 @@ export default function ChatThreadPage() {
               !previousMessage ||
               new Date(previousMessage.created_at).toDateString() !== new Date(message.created_at).toDateString()
             const daySeparator = showDaySeparator ? (
-              <div key={`sep-${message.id}`} className="flex items-center justify-center py-2">
+              <div key={`sep-${message.id}`} className="sticky top-0 z-10 flex items-center justify-center py-2">
                 <span className="text-xs text-muted-foreground bg-muted rounded-full px-3 py-1">
                   {formatDaySeparator(message.created_at)}
                 </span>
