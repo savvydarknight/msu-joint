@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Menu, Search, User, LogOut, Settings, MessageSquare } from "lucide-react"
+import { useUnreadChats } from "@/lib/chat/unread-context"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
@@ -28,6 +29,7 @@ export default function Header() {
   const [searchTerm, setSearchTerm] = useState("")
   const router = useRouter()
   const { user, loading, logout } = useAuth()
+  const { hasUnread } = useUnreadChats()
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
 
   const handleSearch = (e: React.FormEvent) => {
@@ -102,7 +104,7 @@ export default function Header() {
           {!loading && user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" className="relative">
                   {user.avatar_url ? (
                     <Avatar className="h-7 w-7">
                       <AvatarImage src={user.avatar_url} alt={user.name} />
@@ -112,6 +114,9 @@ export default function Header() {
                     </Avatar>
                   ) : (
                     <User className="h-5 w-5" />
+                  )}
+                  {hasUnread && (
+                    <span className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-background" />
                   )}
                   <span className="sr-only">Account</span>
                 </Button>
@@ -123,9 +128,10 @@ export default function Header() {
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Settings</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/chats")}>
+                <DropdownMenuItem onClick={() => router.push("/chats")} className="relative">
                   <MessageSquare className="mr-2 h-4 w-4" />
                   <span>Chats</span>
+                  {hasUnread && <span className="absolute right-2 h-2 w-2 rounded-full bg-red-500" />}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setLogoutConfirmOpen(true)}>
