@@ -132,6 +132,20 @@ function RichText({
   )
 }
 
+function groupMessagesByDay(messages: MessageRow[]) {
+  const groups: { label: string; items: MessageRow[] }[] = []
+  for (const message of messages) {
+    const label = formatDaySeparator(message.created_at)
+    const last = groups[groups.length - 1]
+    if (last && last.label === label) {
+      last.items.push(message)
+    } else {
+      groups.push({ label, items: [message] })
+    }
+  }
+  return groups
+}
+
 function MessageBody({
   text,
   onPhoneTap,
@@ -948,26 +962,18 @@ export default function ChatThreadPage() {
             </p>
           )}
 
-          {messages.map((message, index) => {
-            const isMine = message.sender_id === user.id
-            const repliedMessage = message.reply_to_message_id
-              ? messages.find((m) => m.id === message.reply_to_message_id)
-              : null
-            const previousMessage = index > 0 ? messages[index - 1] : null
-            const showDaySeparator =
-              !previousMessage ||
-              new Date(previousMessage.created_at).toDateString() !== new Date(message.created_at).toDateString()
-            const daySeparator = showDaySeparator ? (
-              <div key={`sep-${message.id}`} className="sticky top-0 z-10 flex items-center justify-center py-2">
-                <span className="text-xs text-muted-foreground bg-muted rounded-full px-3 py-1">
-                  {formatDaySeparator(message.created_at)}
-                </span>
+          {groupMessagesByDay(messages).map((group) => (
+            <div key={`day-${group.items[0].id}`}>
+              <div className="sticky top-0 z-10 flex items-center justify-center py-2">
+                <span className="text-xs text-muted-foreground bg-muted rounded-full px-3 py-1">{group.label}</span>
               </div>
-            ) : null
+              {group.items.map((message) => {
+                const isMine = message.sender_id === user.id
+                const repliedMessage = message.reply_to_message_id
+                  ? messages.find((m) => m.id === message.reply_to_message_id)
+                  : null
 
-            return (
-              <div key={`row-${message.id}`}>
-                {daySeparator}
+                return (
                 <div
                 key={message.id}
                 id={`message-${message.id}`}
@@ -1170,9 +1176,10 @@ export default function ChatThreadPage() {
                   </div>
                 </SwipeableMessage>
               </div>
-              </div>
-            )
-          })}
+                )
+              })}
+            </div>
+          ))}
         </div>
 
         {showScrollToBottom && (
