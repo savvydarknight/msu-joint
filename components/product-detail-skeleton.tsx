@@ -10,11 +10,11 @@ export function ProductDetailSkeleton() {
           <div className="aspect-square relative rounded-lg overflow-hidden border">
             <Skeleton className="absolute inset-0" />
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="flex gap-2 overflow-x-auto pb-1">
             {Array(4)
               .fill(0)
               .map((_, i) => (
-                <div key={i} className="aspect-square relative rounded-lg overflow-hidden border">
+                <div key={i} className="relative shrink-0 w-[54px] h-[54px] rounded-lg overflow-hidden border">
                   <Skeleton className="absolute inset-0" />
                 </div>
               ))}
