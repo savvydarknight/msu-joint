@@ -298,7 +298,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
           {images.map((image, index) => (
             <div
               key={index}
-              className={`relative shrink-0 w-12 h-12 rounded-lg overflow-hidden border cursor-pointer transition-all duration-300 ${
+              className={`relative shrink-0 w-[54px] h-[54px] rounded-lg overflow-hidden border cursor-pointer transition-all duration-300 ${
                 selectedIndex === index ? "ring-2 ring-primary ring-offset-1" : "opacity-70 hover:opacity-100"
               }`}
               onClick={() => handleThumbnailClick(index)}
