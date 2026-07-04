@@ -1,7 +1,4 @@
-import { createClient } from "@/lib/supabase/client"
-
-const BUCKET = "chat-attachments"
-const MAX_SIZE = 25 * 1024 * 1024 // 25MB
+const MAX_SIZE = 25 * 1024 * 1024
 
 export type AttachmentType = "image" | "video" | "file"
 
@@ -20,17 +17,28 @@ export async function uploadChatAttachment(
     throw new Error("File is too large. Max size is 25MB.")
   }
 
-  const supabase = createClient()
-  const ext = file.name.split(".").pop() ?? "bin"
-  const path = `${conversationId}/${senderId}-${crypto.randomUUID()}.${ext}`
-
-  const { data, error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    contentType: file.type || "application/octet-stream",
+  const presignRes = await fetch("/api/storage/presign-chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fileName: file.name,
+      contentType: file.type || "application/octet-stream",
+      fileSize: file.size,
+      conversationId,
+    }),
   })
-  if (error) throw new Error(`Upload failed: ${error.message}`)
-  if (!data?.path) throw new Error("Upload failed: no path returned")
+  if (!presignRes.ok) {
+    const body = await presignRes.json().catch(() => ({}))
+    throw new Error(body.error || "Couldn't prepare upload")
+  }
+  const { uploadUrl, publicUrl } = await presignRes.json()
 
-  const { data: urlData } = supabase.storage.from(BUCKET).getPublicUrl(data.path)
+  const putRes = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+    body: file,
+  })
+  if (!putRes.ok) throw new Error(`Upload failed: ${file.name}`)
 
-  return { url: urlData.publicUrl, type: getAttachmentType(file), name: file.name, size: file.size }
+  return { url: publicUrl, type: getAttachmentType(file), name: file.name, size: file.size }
 }
