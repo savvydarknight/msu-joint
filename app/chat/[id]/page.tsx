@@ -997,7 +997,7 @@ export default function ChatThreadPage() {
                       <button
                         type="button"
                         onClick={() => scrollToMessage(repliedMessage.id)}
-                        className="flex items-center gap-2 w-full mb-2.5 rounded-lg border-l-2 border-primary/50 bg-background/40 px-2 py-1 text-left hover:bg-background/60 transition-colors"
+                        className="flex items-center gap-2 w-full mb-4 rounded-lg border-l-2 border-primary/50 bg-background/40 px-2 py-1 text-left hover:bg-background/60 transition-colors"
                       >
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-medium text-muted-foreground">
@@ -1057,7 +1057,7 @@ export default function ChatThreadPage() {
                             originY: r.top + r.height / 2,
                           })
                         }}
-                        className="block mb-2 overflow-hidden rounded-xl"
+                        className="block mb-4 overflow-hidden rounded-xl"
                       >
                         {isLargeAttachment(message.attachment_size) ? (
                           <LargeMediaPlaceholder type="image" size={message.attachment_size} />
@@ -1085,7 +1085,7 @@ export default function ChatThreadPage() {
                             originY: r.top + r.height / 2,
                           })
                         }}
-                        className="relative block mb-2 overflow-hidden rounded-xl group"
+                        className="relative block mb-4 overflow-hidden rounded-xl group"
                       >
                         {isLargeAttachment(message.attachment_size) ? (
                           <LargeMediaPlaceholder type="video" size={message.attachment_size} />
@@ -1116,7 +1116,7 @@ export default function ChatThreadPage() {
                             originY: r.top + r.height / 2,
                           })
                         }}
-                        className="flex w-full items-center gap-3 rounded-xl p-2.5 mb-2 bg-background/70 border border-border/50 hover:bg-background transition-colors text-left"
+                        className="flex w-full items-center gap-3 rounded-xl p-2.5 mb-4 bg-background/70 border border-border/50 hover:bg-background transition-colors text-left"
                       >
                         <span className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary/10 text-primary shrink-0">
                           <FileType2 className="h-4 w-4" />
@@ -1128,7 +1128,7 @@ export default function ChatThreadPage() {
                     {message.attachment_type === "product" && message.attachment_product && (
                       <Link
                         href={`/products/${message.attachment_product.id}`}
-                        className="block w-full rounded-xl border border-primary/30 bg-primary/5 p-2.5 mb-2 hover:bg-primary/10 transition-colors"
+                        className="block w-full rounded-xl border border-primary/30 bg-primary/5 p-2.5 mb-4 hover:bg-primary/10 transition-colors"
                       >
                         <span className="flex items-center gap-1 text-[11px] font-medium text-primary mb-1.5">
                           <Package className="h-3 w-3" />
