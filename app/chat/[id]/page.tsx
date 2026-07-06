@@ -474,8 +474,6 @@ function SwipeableMessage({
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!draggingRef.current || startXRef.current === null) return
     const delta = e.clientX - startXRef.current
-    // Swiping is always toward the trailing edge of the bubble for reply:
-    // right-swipe to reply, like WhatsApp, regardless of who sent it.
     const clamped = Math.max(0, Math.min(SWIPE_MAX, delta))
     setDragX(clamped)
     if (clamped > SWIPE_THRESHOLD && !triggeredRef.current) {
@@ -494,7 +492,7 @@ function SwipeableMessage({
 
   return (
     <div
-      className="relative flex w-full items-center touch-pan-y"
+      className="relative flex w-full items-center touch-pan-y overflow-x-hidden"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
@@ -928,7 +926,7 @@ export default function ChatThreadPage() {
   const isOtherOnline = !!other && onlineUsers.has(other.id)
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-4rem)]">
+    <div className="fixed inset-x-0 top-16 bottom-0 flex flex-col overflow-hidden bg-background">
       <div className="flex items-center gap-3 border-b px-4 py-3 shrink-0">
         <Button variant="ghost" size="icon" onClick={() => router.push("/chats")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
