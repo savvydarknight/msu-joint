@@ -7,7 +7,6 @@ import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { ChevronLeft, ChevronRight, X, Maximize } from "lucide-react"
-import { useMediaQuery } from "@/hooks/use-media-query"
 
 interface ProductImageGalleryProps {
   images: string[]
@@ -26,17 +25,20 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
   const [touchEnd, setTouchEnd] = useState<{ x: number; y: number } | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [initialDistance, setInitialDistance] = useState<number | null>(null)
-  const [currentDistance, setCurrentDistance] = useState<number | null>(null)
   const [initialZoomScale, setInitialZoomScale] = useState<number>(1)
   const [isAnimating, setIsAnimating] = useState(false)
   const [dragX, setDragX] = useState(0)
   const [isSliding, setIsSliding] = useState(false)
+  const [slideDirection, setSlideDirection] = useState<1 | -1 | null>(null)
   const [loadedThumbs, setLoadedThumbs] = useState<Set<number>>(new Set())
-  const [pendingDirection, setPendingDirection] = useState<1 | -1 | null>(null)
 
   const imageRef = useRef<HTMLDivElement>(null)
   const trackWidthRef = useRef(0)
-  const isMobile = useMediaQuery("(max-width: 768px)")
+  const commitLockRef = useRef(false)
+
+  const hasMultiple = images.length > 1
+  const prevIndex = hasMultiple ? (selectedIndex === 0 ? images.length - 1 : selectedIndex - 1) : selectedIndex
+  const nextIndex = hasMultiple ? (selectedIndex === images.length - 1 ? 0 : selectedIndex + 1) : selectedIndex
 
   useEffect(() => {
     setIsZoomed(false)
@@ -54,17 +56,24 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
     setZoomScale(1)
   }
 
+  const commitSlide = (direction: 1 | -1) => {
+    commitLockRef.current = false
+    setSlideDirection(direction)
+    setIsSliding(true)
+    setDragX(direction === 1 ? -trackWidthRef.current : trackWidthRef.current)
+  }
+
   const handlePrevious = () => {
-    if (isAnimating) return
+    if (isAnimating || isSliding || !hasMultiple) return
     setIsAnimating(true)
-    setSelectedIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))
+    commitSlide(-1)
     setTimeout(() => setIsAnimating(false), 300)
   }
 
   const handleNext = () => {
-    if (isAnimating) return
+    if (isAnimating || isSliding || !hasMultiple) return
     setIsAnimating(true)
-    setSelectedIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1))
+    commitSlide(1)
     setTimeout(() => setIsAnimating(false), 300)
   }
 
@@ -86,16 +95,13 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
   const handlePinchMove = (e: React.TouchEvent) => {
     if (e.touches.length < 2 || !initialDistance) return
     const distance = getDistance(e.touches)
-    setCurrentDistance(distance)
     const scaleFactor = distance / initialDistance
     const newZoomScale = Math.max(1, Math.min(4, initialZoomScale * scaleFactor))
-    const maxZoom = 3
-    setZoomScale(Math.min(newZoomScale, maxZoom))
+    setZoomScale(Math.min(newZoomScale, 3))
   }
 
   const handlePinchEnd = () => {
     setInitialDistance(null)
-    setCurrentDistance(null)
     if (zoomScale <= 1.05) {
       setIsZoomed(false)
       setZoomScale(1)
@@ -107,6 +113,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
       handlePinchStart(e)
       return
     }
+    if (isSliding) return
     const target = e.currentTarget as HTMLElement
     trackWidthRef.current = target.getBoundingClientRect().width || window.innerWidth
 
@@ -133,13 +140,11 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
       return
     }
 
-    if (!isZoomed && touchStart) {
+    if (!isZoomed && touchStart && !isSliding) {
       const deltaY = Math.abs(touch.clientY - touchStart.y)
       const deltaX = touch.clientX - touchStart.x
       if (Math.abs(deltaX) > deltaY) {
-        const atStart = selectedIndex === 0 && deltaX > 0
-        const atEnd = selectedIndex === images.length - 1 && deltaX < 0
-        setDragX(atStart || atEnd ? deltaX * 0.35 : deltaX)
+        setDragX(hasMultiple ? deltaX : deltaX * 0.3)
       }
     }
   }
@@ -150,26 +155,17 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
     }
     setIsDragging(false)
 
-    if (!isZoomed && touchStart && touchEnd) {
+    if (!isZoomed && touchStart && touchEnd && !isSliding) {
       const deltaX = touchEnd.x - touchStart.x
       const deltaY = touchStart.y - touchEnd.y
 
-      if (Math.abs(deltaX) > Math.abs(deltaY) * 2 && Math.abs(deltaX) > SWIPE_THRESHOLD && images.length > 1) {
-        const goingNext = deltaX < 0
-        const canMove = goingNext ? selectedIndex < images.length - 1 : selectedIndex > 0
-        if (canMove) {
-          setIsSliding(true)
-          setPendingDirection(goingNext ? 1 : -1)
-          setDragX(goingNext ? -trackWidthRef.current : trackWidthRef.current)
-        } else {
-          setIsSliding(true)
-          setDragX(0)
-        }
+      if (Math.abs(deltaX) > Math.abs(deltaY) * 2 && Math.abs(deltaX) > SWIPE_THRESHOLD && hasMultiple) {
+        commitSlide(deltaX < 0 ? 1 : -1)
       } else {
         setIsSliding(true)
         setDragX(0)
       }
-    } else {
+    } else if (!isSliding) {
       setIsSliding(true)
       setDragX(0)
     }
@@ -179,9 +175,15 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
   }
 
   const handleSlideTransitionEnd = () => {
-    if (pendingDirection !== null) {
-      setSelectedIndex((prev) => prev + pendingDirection)
-      setPendingDirection(null)
+    if (commitLockRef.current) return
+    commitLockRef.current = true
+
+    if (slideDirection !== null) {
+      setSelectedIndex((prev) => {
+        if (slideDirection === 1) return prev === images.length - 1 ? 0 : prev + 1
+        return prev === 0 ? images.length - 1 : prev - 1
+      })
+      setSlideDirection(null)
     }
     setIsSliding(false)
     setDragX(0)
@@ -196,7 +198,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isFullscreen])
+  }, [isFullscreen, isAnimating, isSliding])
 
   useEffect(() => {
     const style = document.createElement("style")
@@ -220,13 +222,32 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
     }
   }, [])
 
-  const currentImage = images[selectedIndex] || "/placeholder.svg"
-
   const swipeHandlers = {
     onTouchStart: handleTouchStart,
     onTouchMove: handleTouchMove,
     onTouchEnd: handleTouchEnd,
   }
+
+  const trackStyle = {
+    transform: `translateX(calc(-100% + ${dragX}px))`,
+    transition: isSliding ? "transform 250ms ease-out" : "none",
+  }
+
+  const renderTrack = (fill: boolean) => (
+    <div className="w-full h-full flex" style={trackStyle} onTransitionEnd={handleSlideTransitionEnd}>
+      {[prevIndex, selectedIndex, nextIndex].map((imgIndex, slot) => (
+        <div key={`${slot}-${imgIndex}`} className="relative w-full h-full shrink-0">
+          <Image
+            src={images[imgIndex] || "/placeholder.svg"}
+            alt={`${title} - Image ${imgIndex + 1}`}
+            fill
+            className={fill ? "object-contain" : "object-cover"}
+            priority={slot === 1}
+          />
+        </div>
+      ))}
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-4">
@@ -236,29 +257,14 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
         onClick={handleFullscreenToggle}
         {...swipeHandlers}
       >
-        <div
-          className="absolute inset-0"
-          style={{
-            transform: `translateX(${dragX}px)`,
-            transition: isSliding ? "transform 250ms ease-out" : "none",
-          }}
-          onTransitionEnd={handleSlideTransitionEnd}
-        >
-          <Image
-            src={currentImage}
-            alt={`${title} - Image ${selectedIndex + 1}`}
-            fill
-            className={`object-cover transition-opacity duration-200 ${isZoomed ? "opacity-0" : "opacity-100"}`}
-            priority
-          />
-        </div>
+        {renderTrack(false)}
 
         {isZoomed && (
           <div className="absolute inset-0 bg-black/5 overflow-hidden">
             <div
               className="absolute inset-0 transition-transform duration-200 ease-out"
               style={{
-                backgroundImage: `url(${currentImage})`,
+                backgroundImage: `url(${images[selectedIndex]})`,
                 backgroundSize: `${zoomScale * 100}%`,
                 backgroundPosition: `${zoomPosition.x}% ${zoomPosition.y}%`,
                 backgroundRepeat: "no-repeat",
@@ -293,8 +299,8 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
         </div>
       </div>
 
-      {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      {hasMultiple && (
+        <div className="flex gap-2 overflow-x-auto py-1 -mx-1 px-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           {images.map((image, index) => (
             <div
               key={index}
@@ -339,39 +345,24 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-full h-full relative overflow-hidden" {...swipeHandlers}>
-                <div
-                  className="w-full h-full relative"
-                  style={{
-                    transform: `translateX(${dragX}px)`,
-                    transition: isSliding ? "transform 250ms ease-out" : "none",
-                  }}
-                  onTransitionEnd={handleSlideTransitionEnd}
-                >
-                  <Image
-                    src={currentImage}
-                    alt={`${title} - Image ${selectedIndex + 1}`}
-                    fill
-                    className="object-contain"
-                    priority
-                  />
+                {renderTrack(true)}
 
-                  {isZoomed && (
-                    <div
-                      className="absolute inset-0 transition-transform duration-200 ease-out"
-                      style={{
-                        backgroundImage: `url(${currentImage})`,
-                        backgroundSize: `${zoomScale * 100}%`,
-                        backgroundPosition: `${zoomPosition.x}% ${zoomPosition.y}%`,
-                        backgroundRepeat: "no-repeat",
-                      }}
-                    />
-                  )}
-                </div>
+                {isZoomed && (
+                  <div
+                    className="absolute inset-0 transition-transform duration-200 ease-out"
+                    style={{
+                      backgroundImage: `url(${images[selectedIndex]})`,
+                      backgroundSize: `${zoomScale * 100}%`,
+                      backgroundPosition: `${zoomPosition.x}% ${zoomPosition.y}%`,
+                      backgroundRepeat: "no-repeat",
+                    }}
+                  />
+                )}
               </div>
 
-              <div className="absolute inset-x-0 bottom-8 flex justify-center gap-2 z-[100] gallery-fullscreen-controls gallery-dots">
-                {images.length > 1 &&
-                  images.map((_, index) => (
+              {hasMultiple && (
+                <div className="absolute inset-x-0 bottom-8 flex justify-center gap-2 z-[100] gallery-fullscreen-controls gallery-dots">
+                  {images.map((_, index) => (
                     <button
                       key={index}
                       className={`w-3 h-3 rounded-full transition-all ${
@@ -384,9 +375,10 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
                       aria-label={`Go to image ${index + 1}`}
                     />
                   ))}
-              </div>
+                </div>
+              )}
 
-              {images.length > 1 && (
+              {hasMultiple && (
                 <>
                   <Button
                     variant="outline"
