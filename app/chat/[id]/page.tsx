@@ -1332,7 +1332,7 @@ export default function ChatThreadPage() {
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
             className="resize-none bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
-            style={{ border: "none", outline: "none", boxShadow: "none", minHeight: "18px", maxHeight: "77px" }}
+            style={{ border: "none", outline: "none", boxShadow: "none", minHeight: "29px", maxHeight: "128px" }}
           />
           {draft.length > MAX_MESSAGE_LENGTH - 200 && (
             <p className="px-1 text-xs text-muted-foreground text-right">
