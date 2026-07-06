@@ -1,6 +1,6 @@
 import type React from "react"
 import { Suspense } from "react"
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 import Header from "@/components/header"
@@ -20,6 +20,12 @@ export const metadata: Metadata = {
   title: "MSU Joint - Connect with Maseno University Comrades",
   description: "Buy and sell items directly with fellow Maseno University students",
     generator: 'v0.dev'
+}
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
 }
 
 export default function RootLayout({
