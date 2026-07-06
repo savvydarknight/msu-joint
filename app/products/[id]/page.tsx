@@ -178,12 +178,8 @@ export default function ProductPage() {
 
         <div className="flex flex-col gap-4">
           <div className="flex justify-between items-center">
-            <Link href={`/products/category/${product.category}`}>
-              <Badge variant="outline" className="hover:bg-secondary transition-colors">
-                {product.categoryName}
-              </Badge>
-            </Link>
-            <div className="flex gap-2">
+            <h1 className="text-2xl font-bold md:text-3xl">{product.title}</h1>
+            <div className="flex gap-2 shrink-0">
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleShare}>
                 <Share2 className="h-4 w-4" />
                 <span className="sr-only">Share</span>
@@ -195,10 +191,7 @@ export default function ProductPage() {
             </div>
           </div>
 
-          <div>
-            <h1 className="text-2xl font-bold md:text-3xl">{product.title}</h1>
-            <p className="mt-2 text-3xl font-bold text-primary">{product.price}</p>
-          </div>
+          <p className="-mt-2 text-3xl font-bold text-primary">{product.price}</p>
 
           <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
             <div className="flex items-center gap-1">
@@ -211,16 +204,19 @@ export default function ProductPage() {
             </div>
           </div>
 
-          {(product.condition || product.categoryFields.length > 0) && (
-            <div className="flex flex-wrap gap-2">
-              {product.condition && <Badge variant="outline">{product.condition}</Badge>}
-              {product.categoryFields.map((f) => (
-                <Badge key={f.key} variant="outline">
-                  {f.label}: {f.value}
-                </Badge>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/products/category/${product.category}`}>
+              <Badge variant="outline" className="hover:bg-secondary transition-colors">
+                {product.categoryName}
+              </Badge>
+            </Link>
+            {product.condition && <Badge variant="outline">{product.condition}</Badge>}
+            {product.categoryFields.map((f) => (
+              <Badge key={f.key} variant="outline">
+                {f.label}: {f.value}
+              </Badge>
+            ))}
+          </div>
 
           <Separator />
 
@@ -236,9 +232,9 @@ export default function ProductPage() {
           <div className="flex flex-col gap-4">
             <h2 className="font-semibold">Seller Information</h2>
             <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-lg font-semibold overflow-hidden">
+              <div className="relative h-12 w-12 rounded-full bg-muted flex items-center justify-center text-lg font-semibold overflow-hidden shrink-0">
                 {product.seller.avatar_url ? (
-                  <Image src={product.seller.avatar_url} alt={sellerName} width={48} height={48} className="object-cover" />
+                  <Image src={product.seller.avatar_url} alt={sellerName} fill className="object-cover" />
                 ) : (
                   sellerName.charAt(0)
                 )}
