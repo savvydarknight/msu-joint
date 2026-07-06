@@ -28,7 +28,7 @@ export function UnreadChatsProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (isInsideChats) markSeen()
-  }, [isInsideChats, markSeen])
+  }, [pathname, isInsideChats, markSeen])
 
   useEffect(() => {
     if (!user) {
@@ -43,6 +43,7 @@ export function UnreadChatsProvider({ children }: { children: React.ReactNode })
       const conversations = await listConversations(user.id)
       const hasNew = conversations.some(
         (c) =>
+          c.unreadCount > 0 &&
           c.lastMessageSenderId &&
           c.lastMessageSenderId !== user.id &&
           (!lastSeen || new Date(c.lastMessageAt) > new Date(lastSeen))
