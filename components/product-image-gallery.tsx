@@ -60,7 +60,19 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
     commitLockRef.current = false
     setSlideDirection(direction)
     setIsSliding(true)
-    setDragX(direction === 1 ? -trackWidthRef.current : trackWidthRef.current)
+    setDragX(direction === 1 ? -(trackWidthRef.current || window.innerWidth) : trackWidthRef.current || window.innerWidth)
+    setTimeout(() => handleSlideTransitionEnd(), 350)
+  }
+
+  const snapBack = () => {
+    if (dragX === 0) return
+    commitLockRef.current = false
+    setIsSliding(true)
+    setDragX(0)
+    setTimeout(() => {
+      commitLockRef.current = true
+      setIsSliding(false)
+    }, 350)
   }
 
   const handlePrevious = () => {
@@ -162,12 +174,10 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
       if (Math.abs(deltaX) > Math.abs(deltaY) * 2 && Math.abs(deltaX) > SWIPE_THRESHOLD && hasMultiple) {
         commitSlide(deltaX < 0 ? 1 : -1)
       } else {
-        setIsSliding(true)
-        setDragX(0)
+        snapBack()
       }
     } else if (!isSliding) {
-      setIsSliding(true)
-      setDragX(0)
+      snapBack()
     }
 
     setTouchStart(null)
