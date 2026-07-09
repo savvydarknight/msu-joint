@@ -543,6 +543,7 @@ export default function ChatThreadPage() {
   } | null>(null)
   const [replyTo, setReplyTo] = useState<MessageRow | null>(null)
   const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null)
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({})
   const [actionSheet, setActionSheet] = useState<
     { type: "phone"; value: string } | { type: "link"; value: string } | null
   >(null)
@@ -553,6 +554,30 @@ export default function ChatThreadPage() {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const pending = messages
+      .map((m) => m.attachment_url)
+      .filter((url): url is string => !!url && !url.startsWith("http") && !(url in signedUrls))
+    if (pending.length === 0) return
+    pending.forEach((key) => {
+      fetch("/api/storage/signed-get", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.url) setSignedUrls((prev) => ({ ...prev, [key]: data.url }))
+        })
+    })
+  }, [messages, signedUrls])
+
+  const resolveUrl = (raw?: string | null) => {
+    if (!raw) return null
+    if (raw.startsWith("http")) return raw
+    return signedUrls[raw] ?? null
+  }
 
   useEffect(() => {
     if (!loading && !user) router.push("/login")
@@ -967,6 +992,7 @@ export default function ChatThreadPage() {
               </div>
               {group.items.map((message) => {
                 const isMine = message.sender_id === user.id
+                const resolvedAttachmentUrl = resolveUrl(message.attachment_url)
                 const repliedMessage = message.reply_to_message_id
                   ? messages.find((m) => m.id === message.reply_to_message_id)
                   : null
@@ -1026,18 +1052,18 @@ export default function ChatThreadPage() {
                             </span>
                           </p>
                         </div>
-                        {repliedMessage.attachment_type === "image" && repliedMessage.attachment_url && (
+                        {repliedMessage.attachment_type === "image" && resolveUrl(repliedMessage.attachment_url) && (
                           <Image
-                            src={repliedMessage.attachment_url}
+                            src={resolveUrl(repliedMessage.attachment_url)!}
                             alt=""
                             width={32}
                             height={32}
                             className="h-8 w-8 rounded object-cover shrink-0"
                           />
                         )}
-                        {repliedMessage.attachment_type === "video" && repliedMessage.attachment_url && (
+                        {repliedMessage.attachment_type === "video" && resolveUrl(repliedMessage.attachment_url) && (
                           <div className="relative h-8 w-8 rounded overflow-hidden shrink-0 bg-black/40">
-                            <video src={repliedMessage.attachment_url} className="h-8 w-8 object-cover" preload="metadata" />
+                            <video src={resolveUrl(repliedMessage.attachment_url)!} className="h-8 w-8 object-cover" preload="metadata" />
                           </div>
                         )}
                       </button>
@@ -1046,10 +1072,11 @@ export default function ChatThreadPage() {
                       <button
                         type="button"
                         onClick={(e) => {
+                          if (!resolvedAttachmentUrl) return
                           const r = e.currentTarget.getBoundingClientRect()
                           setLightboxItem({
                             type: "image",
-                            url: message.attachment_url!,
+                            url: resolvedAttachmentUrl,
                             name: message.attachment_name,
                             originX: r.left + r.width / 2,
                             originY: r.top + r.height / 2,
@@ -1057,11 +1084,13 @@ export default function ChatThreadPage() {
                         }}
                         className="block mb-1 overflow-hidden rounded-xl"
                       >
-                        {isLargeAttachment(message.attachment_size) ? (
+                        {!resolvedAttachmentUrl ? (
+                          <LargeMediaPlaceholder type="image" size={message.attachment_size} />
+                        ) : isLargeAttachment(message.attachment_size) ? (
                           <LargeMediaPlaceholder type="image" size={message.attachment_size} />
                         ) : (
                           <Image
-                            src={message.attachment_url}
+                            src={resolvedAttachmentUrl}
                             alt={message.attachment_name || "Image"}
                             width={280}
                             height={280}
@@ -1074,10 +1103,11 @@ export default function ChatThreadPage() {
                       <button
                         type="button"
                         onClick={(e) => {
+                          if (!resolvedAttachmentUrl) return
                           const r = e.currentTarget.getBoundingClientRect()
                           setLightboxItem({
                             type: "video",
-                            url: message.attachment_url!,
+                            url: resolvedAttachmentUrl,
                             name: message.attachment_name,
                             originX: r.left + r.width / 2,
                             originY: r.top + r.height / 2,
@@ -1085,11 +1115,13 @@ export default function ChatThreadPage() {
                         }}
                         className="relative block mb-1 overflow-hidden rounded-xl group"
                       >
-                        {isLargeAttachment(message.attachment_size) ? (
+                        {!resolvedAttachmentUrl ? (
+                          <LargeMediaPlaceholder type="video" size={message.attachment_size} />
+                        ) : isLargeAttachment(message.attachment_size) ? (
                           <LargeMediaPlaceholder type="video" size={message.attachment_size} />
                         ) : (
                           <>
-                            <video src={message.attachment_url} className="max-h-64 w-auto rounded-xl" muted preload="metadata" />
+                            <video src={resolvedAttachmentUrl} className="max-h-64 w-auto rounded-xl" muted preload="metadata" />
                             <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/30 transition-colors">
                               <span className="flex items-center justify-center h-12 w-12 rounded-full bg-white/90 text-black">
                                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 ml-0.5">
@@ -1104,20 +1136,26 @@ export default function ChatThreadPage() {
                     {message.attachment_url && message.attachment_type === "file" && (
                       <button
                         type="button"
+                        disabled={!resolvedAttachmentUrl}
                         onClick={(e) => {
+                          if (!resolvedAttachmentUrl) return
                           const r = e.currentTarget.getBoundingClientRect()
                           setLightboxItem({
-                            type: isPdf(message.attachment_name, message.attachment_url) ? "pdf" : "unsupported",
-                            url: message.attachment_url!,
+                            type: isPdf(message.attachment_name, resolvedAttachmentUrl) ? "pdf" : "unsupported",
+                            url: resolvedAttachmentUrl,
                             name: message.attachment_name,
                             originX: r.left + r.width / 2,
                             originY: r.top + r.height / 2,
                           })
                         }}
-                        className="flex w-full items-center gap-3 rounded-xl p-2.5 mb-1 bg-background/70 border border-border/50 hover:bg-background transition-colors text-left"
+                        className="flex w-full items-center gap-3 rounded-xl p-2.5 mb-1 bg-background/70 border border-border/50 hover:bg-background transition-colors text-left disabled:opacity-60"
                       >
                         <span className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary/10 text-primary shrink-0">
-                          <FileType2 className="h-4 w-4" />
+                          {resolvedAttachmentUrl ? (
+                            <FileType2 className="h-4 w-4" />
+                          ) : (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          )}
                         </span>
                         <span className="text-sm truncate flex-1">{message.attachment_name || "File"}</span>
                         <Download className="h-4 w-4 text-muted-foreground shrink-0" />

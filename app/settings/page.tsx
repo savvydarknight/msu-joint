@@ -101,7 +101,7 @@ export default function SettingsPage() {
 
     if (avatarFile) {
       try {
-        avatarUrl = await uploadAvatar(avatarFile, user.id)
+        avatarUrl = await uploadAvatar(avatarFile)
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to upload avatar. Please try again.")
         setIsSaving(false)

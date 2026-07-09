@@ -31,7 +31,7 @@ export async function uploadChatAttachment(
     const body = await presignRes.json().catch(() => ({}))
     throw new Error(body.error || "Couldn't prepare upload")
   }
-  const { uploadUrl, publicUrl } = await presignRes.json()
+  const { uploadUrl, key } = await presignRes.json()
 
   const putRes = await fetch(uploadUrl, {
     method: "PUT",
@@ -40,5 +40,5 @@ export async function uploadChatAttachment(
   })
   if (!putRes.ok) throw new Error(`Upload failed: ${file.name}`)
 
-  return { url: publicUrl, type: getAttachmentType(file), name: file.name, size: file.size }
+  return { url: key, type: getAttachmentType(file), name: file.name, size: file.size }
 }

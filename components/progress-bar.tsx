@@ -1,18 +1,19 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import NProgress from "nprogress"
 
 export function ProgressBar() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const hasLoadedRef = useRef(false)
 
   useEffect(() => {
-    // Configure NProgress
     NProgress.configure({
       showSpinner: false,
-      minimum: 0.1,
+      minimum: 0.15,
       easing: "ease",
       speed: 400,
       trickleSpeed: 100,
@@ -21,64 +22,58 @@ export function ProgressBar() {
   }, [])
 
   useEffect(() => {
-    // Start progress bar when navigation starts
-    const startProgress = () => {
-      NProgress.start()
+    const overlay = document.createElement("div")
+    overlay.id = "loading-overlay"
+    overlay.style.position = "fixed"
+    overlay.style.inset = "0"
+    overlay.style.zIndex = "9998"
+    overlay.style.background = "transparent"
+    overlay.style.cursor = "wait"
+    document.body.appendChild(overlay)
 
-      // Create overlay to prevent interaction during loading
-      const overlay = document.createElement("div")
-      overlay.id = "loading-overlay"
-      overlay.style.position = "fixed"
-      overlay.style.top = "0"
-      overlay.style.left = "0"
-      overlay.style.right = "0"
-      overlay.style.bottom = "0"
-      overlay.style.backgroundColor = "rgba(255, 255, 255, 0.01)"
-      overlay.style.zIndex = "9998"
-      overlay.style.pointerEvents = "all"
-      document.body.appendChild(overlay)
-
-      // Make page interactive at 80% load
-      const makeInteractive = () => {
-        if (NProgress.status >= 0.8 && overlay && overlay.parentNode) {
-          overlay.parentNode.removeChild(overlay)
-        }
-      }
-
-      // Set up interval to check progress
-      const interval = setInterval(makeInteractive, 100)
-
-      // Store interval ID for cleanup
-      window.progressInterval = interval
+    const removeOverlay = () => {
+      const el = document.getElementById("loading-overlay")
+      if (el?.parentNode) el.parentNode.removeChild(el)
     }
 
-    const completeProgress = () => {
+    const hardTimeout = setTimeout(removeOverlay, 6000)
+
+    if (!hasLoadedRef.current) {
+      hasLoadedRef.current = true
+      if (document.readyState === "complete") {
+        removeOverlay()
+        clearTimeout(hardTimeout)
+      } else {
+        window.addEventListener(
+          "load",
+          () => {
+            removeOverlay()
+            clearTimeout(hardTimeout)
+          },
+          { once: true }
+        )
+      }
+      return () => clearTimeout(hardTimeout)
+    }
+
+    NProgress.start()
+    intervalRef.current = setInterval(() => {
+      if (NProgress.status !== null && NProgress.status >= 0.8) removeOverlay()
+    }, 100)
+
+    const settleTimer = setTimeout(() => {
       NProgress.done()
-
-      // Clean up overlay and interval
-      const overlay = document.getElementById("loading-overlay")
-      if (overlay && overlay.parentNode) {
-        overlay.parentNode.removeChild(overlay)
-      }
-
-      if (window.progressInterval) {
-        clearInterval(window.progressInterval)
-      }
-    }
-
-    startProgress()
-
-    // Complete the progress bar after a short delay
-    const timer = setTimeout(() => {
-      completeProgress()
+      removeOverlay()
+      if (intervalRef.current) clearInterval(intervalRef.current)
     }, 500)
 
     return () => {
-      clearTimeout(timer)
-      completeProgress()
+      clearTimeout(hardTimeout)
+      clearTimeout(settleTimer)
+      if (intervalRef.current) clearInterval(intervalRef.current)
+      removeOverlay()
     }
   }, [pathname, searchParams])
 
   return null
 }
-

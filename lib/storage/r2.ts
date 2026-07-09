@@ -14,4 +14,5 @@ export function createR2Client() {
 }
 
 export const R2_BUCKET = process.env.R2_BUCKET_NAME!
+export const R2_PRIVATE_BUCKET = process.env.R2_PRIVATE_BUCKET_NAME!
 export const R2_PUBLIC_URL = process.env.R2_PUBLIC_URL!
