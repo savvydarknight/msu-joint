@@ -11,6 +11,9 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
+  const { error: rateLimitError } = await supabase.rpc("enforce_presign_rate_limit", { p_user_id: user.id })
+  if (rateLimitError) return NextResponse.json({ error: rateLimitError.message }, { status: 429 })
+
   const { fileName, contentType, fileSize, conversationId } = await request.json()
   if (!conversationId) return NextResponse.json({ error: "conversationId is required" }, { status: 400 })
   if (typeof fileSize === "number" && fileSize > MAX_SIZE) {

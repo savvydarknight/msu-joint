@@ -9,6 +9,9 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
+  const { error: rateLimitError } = await supabase.rpc("enforce_presign_rate_limit", { p_user_id: user.id })
+  if (rateLimitError) return NextResponse.json({ error: rateLimitError.message }, { status: 429 })
+
   const { key } = await request.json()
   if (typeof key !== "string" || !key.startsWith("chat-attachments/")) {
     return NextResponse.json({ error: "Invalid key" }, { status: 400 })
