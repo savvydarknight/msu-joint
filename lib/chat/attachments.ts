@@ -1,3 +1,5 @@
+import { compressImage } from "@/lib/image-compress"
+
 const MAX_SIZE = 25 * 1024 * 1024
 
 export type AttachmentType = "image" | "video" | "file"
@@ -17,13 +19,16 @@ export async function uploadChatAttachment(
     throw new Error("File is too large. Max size is 25MB.")
   }
 
+  const type = getAttachmentType(file)
+  const uploadFile = type === "image" ? await compressImage(file) : file
+
   const presignRes = await fetch("/api/storage/presign-chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      fileName: file.name,
-      contentType: file.type || "application/octet-stream",
-      fileSize: file.size,
+      fileName: uploadFile.name,
+      contentType: uploadFile.type || "application/octet-stream",
+      fileSize: uploadFile.size,
       conversationId,
     }),
   })
@@ -35,10 +40,10 @@ export async function uploadChatAttachment(
 
   const putRes = await fetch(uploadUrl, {
     method: "PUT",
-    headers: { "Content-Type": file.type || "application/octet-stream" },
-    body: file,
+    headers: { "Content-Type": uploadFile.type || "application/octet-stream" },
+    body: uploadFile,
   })
   if (!putRes.ok) throw new Error(`Upload failed: ${file.name}`)
 
-  return { url: key, type: getAttachmentType(file), name: file.name, size: file.size }
+  return { url: key, type, name: file.name, size: uploadFile.size }
 }

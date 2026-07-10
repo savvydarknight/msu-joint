@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
+import { DeleteObjectsCommand } from "@aws-sdk/client-s3"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { createR2Client, R2_PRIVATE_BUCKET } from "@/lib/storage/r2"
 
 function roleLabel(senderId: string, buyerId: string) {
   return senderId === buyerId ? "Buyer" : "Seller"
@@ -56,13 +58,18 @@ export async function POST(request: Request) {
     .map((m) => formatLine(m, conversation.buyer_id))
     .join("\n")
 
-  const paths = (messages ?? [])
-    .filter((m) => m.attachment_url && m.attachment_url.includes("/chat-attachments/"))
-    .map((m) => m.attachment_url!.split("/chat-attachments/")[1])
-    .filter(Boolean)
+  const keys = (messages ?? [])
+    .map((m) => m.attachment_url)
+    .filter((url): url is string => !!url && !url.startsWith("http"))
 
-  if (paths.length > 0) {
-    await admin.storage.from("chat-attachments").remove(paths)
+  if (keys.length > 0) {
+    const r2 = createR2Client()
+    await r2.send(
+      new DeleteObjectsCommand({
+        Bucket: R2_PRIVATE_BUCKET,
+        Delete: { Objects: keys.map((Key) => ({ Key })) },
+      })
+    )
   }
 
   await admin.from("conversation_archives").insert({
