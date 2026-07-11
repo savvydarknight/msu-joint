@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Laptop, Smartphone, BookOpen, HomeIcon, ShoppingBag, Utensils, Search, SlidersHorizontal } from "lucide-react"
 import type { CategoryRow, LocationRow, ProductRow } from "@/lib/db/types"
 import { toViewProduct, type ViewProduct } from "@/lib/view-model"
+import { ProductCardSkeleton } from "@/components/product-card-skeleton"
 
 const categoryIconFor = (icon?: string) => {
   switch (icon) {
@@ -251,7 +252,7 @@ export default function ProductsPage() {
         {/* Products Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {loading ? (
-            <div className="col-span-full text-center py-12 text-muted-foreground">Loading products...</div>
+            Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)
           ) : products.length === 0 ? (
             <div className="col-span-full text-center py-12">
               <h2 className="text-xl font-semibold mb-2">No products found</h2>

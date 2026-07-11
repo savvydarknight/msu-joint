@@ -63,14 +63,6 @@ export default function Footer() {
                   About Us
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/login"
-                  className="text-sm text-muted-foreground hover:text-primary transition-colors duration-300"
-                >
-                  Login / Register
-                </Link>
-              </li>
             </ul>
           </div>
 

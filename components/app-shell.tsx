@@ -8,7 +8,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const isChatThread = pathname?.startsWith("/chat/")
   const isChatList = pathname === "/chats"
-  const hideFooter = isChatThread || isChatList
+  const isProductsArea = pathname?.startsWith("/products")
+  const isSettings = pathname === "/settings"
+  const hideFooter = isChatThread || isChatList || isProductsArea || isSettings
 
   return (
     <>
