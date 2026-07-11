@@ -17,6 +17,7 @@ import { AlertCircle, Check, Loader2, Upload, User as UserIcon, Sun, Moon, Lapto
 import { useAuth } from "@/lib/auth/auth-context"
 import { createClient } from "@/lib/supabase/client"
 import { uploadAvatar } from "@/lib/supabase/avatar"
+import { ChangeEmailDialog } from "@/components/change-email-dialog"
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -297,8 +298,22 @@ export default function SettingsPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
-                  <Input id="email" value={user.email || ""} disabled />
-                  <p className="text-xs text-muted-foreground">Contact support to change your account email</p>
+                  <div className="flex items-center gap-2">
+                    <Input id="email" value={user.email || ""} disabled className="flex-1" />
+                    <ChangeEmailDialog
+                      requestCodeUrl="/api/profile/email/request-code"
+                      verifyCodeUrl="/api/profile/email/verify-code"
+                      onEmailChanged={() => refreshProfile()}
+                      disabled={fieldLocks.email && !fieldLocks.email.editable}
+                    />
+                  </div>
+                  {lockMessage("email") ? (
+                    <p className="text-xs text-muted-foreground">{lockMessage("email")}</p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Changing your email requires verifying the new address.
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
