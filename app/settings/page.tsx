@@ -46,6 +46,49 @@ export default function SettingsPage() {
     avatar_url: "",
   })
 
+  type FieldLock = {
+    editable: boolean
+    cooldown_until: string | null
+    admin_locked_forever: boolean
+    admin_locked_until: string | null
+    admin_note: string | null
+  }
+  const [fieldLocks, setFieldLocks] = useState<Record<string, FieldLock>>({})
+
+  useEffect(() => {
+    if (!user) return
+    supabase
+      .rpc("get_profile_field_locks", { p_user_id: user.id })
+      .then(({ data }) => {
+        if (!data) return
+        const map: Record<string, FieldLock> = {}
+        for (const row of data as any[]) {
+          map[row.field_name] = {
+            editable: row.editable,
+            cooldown_until: row.cooldown_until,
+            admin_locked_forever: row.admin_locked_forever,
+            admin_locked_until: row.admin_locked_until,
+            admin_note: row.admin_note,
+          }
+        }
+        setFieldLocks(map)
+      })
+  }, [user, supabase])
+
+  function lockMessage(field: string): string | null {
+    const lock = fieldLocks[field]
+    if (!lock || lock.editable) return null
+    if (lock.admin_locked_forever) {
+      return lock.admin_note || "This field has been locked by an admin."
+    }
+    const until = lock.admin_locked_until || lock.cooldown_until
+    if (until) {
+      const date = new Date(until).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })
+      return `You can change this again on ${date}.`
+    }
+    return "This field can't be changed right now."
+  }
+
   useEffect(() => {
     if (!loading && !user) {
       router.push("/login")
@@ -124,10 +167,15 @@ export default function SettingsPage() {
       .eq("id", user.id)
 
     if (updateError) {
+      const lockMessages: Record<string, string> = {
+        phone_locked: "Your phone number was changed recently and can't be updated yet.",
+        whatsapp_locked: "Your WhatsApp number was changed recently and can't be updated yet.",
+      }
       setError(
-        updateError.code === "23505"
-          ? "That username is already taken."
-          : "Failed to update profile. Please try again."
+        lockMessages[updateError.message] ||
+          (updateError.code === "23505"
+            ? "That username is already taken."
+            : "Failed to update profile. Please try again.")
       )
       setIsSaving(false)
       return
@@ -256,11 +304,29 @@ export default function SettingsPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="phone">Phone Number</Label>
-                    <Input id="phone" name="phone" value={formData.phone} onChange={handleChange} />
+                    <Input
+                      id="phone"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      disabled={fieldLocks.phone && !fieldLocks.phone.editable}
+                    />
+                    {lockMessage("phone") && (
+                      <p className="text-xs text-muted-foreground">{lockMessage("phone")}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="whatsapp">WhatsApp Number</Label>
-                    <Input id="whatsapp" name="whatsapp" value={formData.whatsapp} onChange={handleChange} />
+                    <Input
+                      id="whatsapp"
+                      name="whatsapp"
+                      value={formData.whatsapp}
+                      onChange={handleChange}
+                      disabled={fieldLocks.whatsapp && !fieldLocks.whatsapp.editable}
+                    />
+                    {lockMessage("whatsapp") && (
+                      <p className="text-xs text-muted-foreground">{lockMessage("whatsapp")}</p>
+                    )}
                   </div>
                 </div>
 
