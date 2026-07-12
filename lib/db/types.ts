@@ -1,0 +1,60 @@
+export interface BuyerProfile {
+  id: string
+  email?: string
+  name: string
+  username?: string
+  phone?: string
+  whatsapp?: string
+  location?: string
+  bio?: string
+  avatar_url?: string
+  role: "buyer" | "seller" | "admin"
+  created_at?: string
+  updated_at?: string
+}
+
+export interface SellerInfo {
+  id: string
+  name: string
+  username?: string
+  phone?: string
+  whatsapp?: string
+  avatar_url?: string
+  bio?: string
+  created_at?: string
+}
+
+export interface ProductRow {
+  id: string
+  seller_id: string
+  title: string
+  description?: string
+  price_amount: number
+  price_label: string
+  category: string
+  condition?: string
+  location?: string
+  status: "active" | "sold" | "inactive"
+  image_url?: string
+  images?: string[]
+  views: number
+  whatsapp?: string
+  phone?: string
+  category_fields?: Record<string, string>
+  created_at: string
+  updated_at: string
+  seller?: SellerInfo
+}
+
+export interface CategoryRow {
+  id: number
+  name: string
+  slug: string
+  icon?: string
+}
+
+export interface LocationRow {
+  id: number
+  label: string
+  value: string
+}

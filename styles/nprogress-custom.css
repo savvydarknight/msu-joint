@@ -1,0 +1,45 @@
+/* Make the bar a bit thicker and change color */
+#nprogress .bar {
+  background: var(--primary);
+  height: 3px;
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+/* Remove the spinner */
+#nprogress .spinner {
+  display: none;
+}
+
+/* Customize the peg that moves along the bar */
+#nprogress .peg {
+  box-shadow: 0 0 10px var(--primary), 0 0 5px var(--primary);
+  display: block;
+  position: absolute;
+  right: 0;
+  width: 100px;
+  height: 100%;
+  opacity: 1;
+  transform: rotate(3deg) translate(0px, -4px);
+}
+
+/* Add a subtle pulse animation to the bar */
+@keyframes nprogress-pulse {
+  0% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.6;
+  }
+}
+
+#nprogress .bar {
+  animation: nprogress-pulse 1.5s ease-in-out infinite;
+}
+
