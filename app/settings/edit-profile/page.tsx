@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth/auth-context"
 import { createClient } from "@/lib/supabase/client"
 import { uploadAvatar } from "@/lib/supabase/avatar"
 import { ChangeEmailDialog } from "@/components/change-email-dialog"
+import { isValidKenyanPhone, normalizeKenyanPhone } from "@/lib/phone"
 
 export default function EditProfilePage() {
   const router = useRouter()
@@ -38,6 +39,36 @@ export default function EditProfilePage() {
     bio: "",
     avatar_url: "",
   })
+
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  function validateField(name: string, value: string): string | null {
+    switch (name) {
+      case "name":
+        if (!value.trim()) return "Name is required"
+        if (value.trim().length < 2) return "Name is too short"
+        if (value.length > 80) return "Name is too long"
+        if (!/^[\p{L}\p{M}\s.'-]+$/u.test(value)) return "Name has unusual characters"
+        return null
+      case "username":
+        if (!value) return null
+        if (!/^[a-zA-Z0-9_]{3,20}$/.test(value)) return "3-20 letters, numbers, or underscores"
+        return null
+      case "phone":
+      case "whatsapp":
+        if (!value.trim()) return null
+        if (!isValidKenyanPhone(value)) return "Enter a valid Kenyan number, e.g. 0712345678"
+        return null
+      case "location":
+        if (value.length > 100) return "Keep it under 100 characters"
+        return null
+      case "bio":
+        if (value.length > 500) return "Keep it under 500 characters"
+        return null
+      default:
+        return null
+    }
+  }
 
   type FieldLock = {
     editable: boolean
@@ -112,6 +143,7 @@ export default function EditProfilePage() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
+    setFieldErrors((prev) => ({ ...prev, [name]: validateField(name, value) || "" }))
   }
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,11 +155,20 @@ export default function EditProfilePage() {
     reader.readAsDataURL(file)
   }
 
-  const handleAvatarClick = () => fileInputRef.current?.click()
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user) return
+
+    const errors: Record<string, string> = {}
+    for (const field of ["name", "username", "phone", "whatsapp", "location", "bio"]) {
+      const err = validateField(field, (formData as any)[field])
+      if (err) errors[field] = err
+    }
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      setError("Fix the highlighted fields before saving.")
+      return
+    }
 
     setIsSaving(true)
     setError("")
@@ -150,8 +191,8 @@ export default function EditProfilePage() {
       .update({
         name: formData.name,
         username: formData.username || null,
-        phone: formData.phone || null,
-        whatsapp: formData.whatsapp || null,
+        phone: formData.phone ? normalizeKenyanPhone(formData.phone) : null,
+        whatsapp: formData.whatsapp ? normalizeKenyanPhone(formData.whatsapp) : null,
         location: formData.location || null,
         bio: formData.bio || null,
         avatar_url: avatarUrl || null,
@@ -219,7 +260,7 @@ export default function EditProfilePage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-col items-center space-y-4 sm:flex-row sm:space-y-0 sm:space-x-4">
-              <Avatar className="h-20 w-20 cursor-pointer" onClick={handleAvatarClick}>
+              <Avatar className="h-20 w-20">
                 <AvatarImage src={avatarPreview || formData.avatar_url} alt={formData.name} />
                 <AvatarFallback>
                   {formData.name ? getInitials(formData.name) : <UserIcon className="h-8 w-8" />}
@@ -247,12 +288,27 @@ export default function EditProfilePage() {
 
             <div className="space-y-2">
               <Label htmlFor="name">Full Name</Label>
-              <Input id="name" name="name" value={formData.name} onChange={handleChange} required />
+              <Input
+                id="name"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                aria-invalid={!!fieldErrors.name}
+                required
+              />
+              {fieldErrors.name && <p className="text-xs text-destructive">{fieldErrors.name}</p>}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="username">Username</Label>
-              <Input id="username" name="username" value={formData.username} onChange={handleChange} />
+              <Input
+                id="username"
+                name="username"
+                value={formData.username}
+                onChange={handleChange}
+                aria-invalid={!!fieldErrors.username}
+              />
+              {fieldErrors.username && <p className="text-xs text-destructive">{fieldErrors.username}</p>}
             </div>
 
             <div className="space-y-2">
@@ -283,10 +339,15 @@ export default function EditProfilePage() {
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
+                  aria-invalid={!!fieldErrors.phone}
                   disabled={fieldLocks.phone && !fieldLocks.phone.editable}
                 />
-                {lockMessage("phone") && (
+                {fieldErrors.phone ? (
+                  <p className="text-xs text-destructive">{fieldErrors.phone}</p>
+                ) : lockMessage("phone") ? (
                   <p className="text-xs text-muted-foreground">{lockMessage("phone")}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">e.g. 0712345678</p>
                 )}
               </div>
               <div className="space-y-2">
@@ -296,26 +357,48 @@ export default function EditProfilePage() {
                   name="whatsapp"
                   value={formData.whatsapp}
                   onChange={handleChange}
+                  aria-invalid={!!fieldErrors.whatsapp}
                   disabled={fieldLocks.whatsapp && !fieldLocks.whatsapp.editable}
                 />
-                {lockMessage("whatsapp") && (
+                {fieldErrors.whatsapp ? (
+                  <p className="text-xs text-destructive">{fieldErrors.whatsapp}</p>
+                ) : lockMessage("whatsapp") ? (
                   <p className="text-xs text-muted-foreground">{lockMessage("whatsapp")}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">e.g. 0712345678</p>
                 )}
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="location">Location</Label>
-              <Input id="location" name="location" value={formData.location} onChange={handleChange} />
+              <Input
+                id="location"
+                name="location"
+                value={formData.location}
+                onChange={handleChange}
+                maxLength={100}
+                aria-invalid={!!fieldErrors.location}
+              />
+              {fieldErrors.location && <p className="text-xs text-destructive">{fieldErrors.location}</p>}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="bio">Bio</Label>
-              <Textarea id="bio" name="bio" rows={4} value={formData.bio} onChange={handleChange} />
+              <Textarea
+                id="bio"
+                name="bio"
+                rows={4}
+                value={formData.bio}
+                onChange={handleChange}
+                maxLength={500}
+                aria-invalid={!!fieldErrors.bio}
+              />
+              {fieldErrors.bio && <p className="text-xs text-destructive">{fieldErrors.bio}</p>}
             </div>
           </CardContent>
           <CardFooter className="flex gap-2">
-            <Button type="submit" disabled={isSaving}>
+            <Button type="submit" disabled={isSaving || Object.values(fieldErrors).some(Boolean)}>
               {isSaving ? "Saving..." : "Save Changes"}
             </Button>
             <Link href="/settings">
