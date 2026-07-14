@@ -118,8 +118,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     setLoading(true)
     try {
+      try {
+        const lockoutRes = await fetch("/api/auth/check-lockout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        })
+        const lockout = await lockoutRes.json()
+        if (lockout.locked) {
+          const minutes = Math.ceil((lockout.retryAfterSeconds || 60) / 60)
+          return {
+            success: false,
+            message: `Too many failed attempts. Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+          }
+        }
+      } catch {
+        // If the lockout check itself fails, don't block a legitimate login over it.
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) return { success: false, message: error.message }
+
+      fetch("/api/auth/record-attempt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, success: !error }),
+      }).catch(() => {})
+
+      if (error) return { success: false, message: "Invalid email or password." }
 
       const { data: profile } = await supabase.from("profiles").select("*").eq("id", data.user.id).single()
 
