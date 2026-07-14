@@ -22,7 +22,7 @@ export default async function HomePage() {
   const supabase = await createClient()
 
   const [{ data: categoriesData }, { data: productsData }] = await Promise.all([
-    supabase.from("categories").select("*").order("id"),
+    supabase.from("categories").select("*").order("sort_order", { ascending: true, nullsFirst: false }),
     supabase
       .from("products")
       .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")

@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 
 export async function GET() {
   const supabase = await createClient()
-  const { data, error } = await supabase.from("locations").select("*").order("id")
+  const { data, error } = await supabase.from("locations").select("*").order("sort_order", { ascending: true, nullsFirst: false })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   return NextResponse.json(data ?? [])

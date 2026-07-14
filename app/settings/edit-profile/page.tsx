@@ -205,12 +205,17 @@ export default function EditProfilePage() {
         phone_locked: "Your phone number was changed recently and can't be updated yet.",
         whatsapp_locked: "Your WhatsApp number was changed recently and can't be updated yet.",
       }
-      setError(
-        lockMessages[updateError.message] ||
-          (updateError.code === "23505"
-            ? "That username is already taken."
-            : "Failed to update profile. Please try again.")
-      )
+      let message = lockMessages[updateError.message]
+      if (!message && updateError.code === "23505") {
+        if (updateError.message.includes("profiles_phone_unique")) {
+          message = "That phone number is already registered to another account."
+        } else if (updateError.message.includes("profiles_whatsapp_unique")) {
+          message = "That WhatsApp number is already registered to another account."
+        } else {
+          message = "That username is already taken."
+        }
+      }
+      setError(message || "Failed to update profile. Please try again.")
       setIsSaving(false)
       return
     }
