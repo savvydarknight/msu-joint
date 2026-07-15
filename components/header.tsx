@@ -163,26 +163,32 @@ export default function Header() {
       </div>
 
       {isSearchOpen && (
-        <form
-          onSubmit={handleSearch}
-          className="sm:hidden absolute left-0 right-0 top-full border-t bg-background px-6 py-2 flex items-center gap-2 shadow-md"
+        <div
+          className="sm:hidden fixed inset-0 top-16 z-40 bg-black/60"
+          onClick={() => setIsSearchOpen(false)}
         >
-          <Input
-            type="search"
-            placeholder="Search products..."
-            className="flex-1"
-            autoFocus
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onBlur={() => {
-              if (!searchTerm) setIsSearchOpen(false)
-            }}
-          />
-          <Button type="submit" variant="ghost" size="icon">
-            <Search className="h-5 w-5" />
-            <span className="sr-only">Search</span>
-          </Button>
-        </form>
+          <form
+            onSubmit={handleSearch}
+            onClick={(e) => e.stopPropagation()}
+            className="border-b bg-background px-6 py-2 flex items-center gap-2 shadow-md"
+          >
+            <Input
+              type="search"
+              placeholder="Search products..."
+              className="flex-1"
+              autoFocus
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onBlur={() => {
+                if (!searchTerm) setIsSearchOpen(false)
+              }}
+            />
+            <Button type="submit" variant="ghost" size="icon">
+              <Search className="h-5 w-5" />
+              <span className="sr-only">Search</span>
+            </Button>
+          </form>
+        </div>
       )}
 
       <AlertDialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
