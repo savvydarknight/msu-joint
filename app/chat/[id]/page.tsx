@@ -1269,18 +1269,18 @@ export default function ChatThreadPage() {
                 </span>
               </p>
             </div>
-            {replyTo.attachment_type === "image" && replyTo.attachment_url && (
+            {replyTo.attachment_type === "image" && resolveUrl(replyTo.attachment_url) && (
               <Image
-                src={replyTo.attachment_url}
+                src={resolveUrl(replyTo.attachment_url)!}
                 alt=""
                 width={32}
                 height={32}
                 className="h-8 w-8 rounded object-cover shrink-0"
               />
             )}
-            {replyTo.attachment_type === "video" && replyTo.attachment_url && (
+            {replyTo.attachment_type === "video" && resolveUrl(replyTo.attachment_url) && (
               <video
-                src={replyTo.attachment_url}
+                src={resolveUrl(replyTo.attachment_url)!}
                 className="h-8 w-8 rounded object-cover shrink-0 bg-black/40"
                 preload="metadata"
               />

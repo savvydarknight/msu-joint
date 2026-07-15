@@ -55,13 +55,16 @@ export default function ProductsPage() {
 
   const ITEMS_PER_PAGE = 12
 
+  const [loadError, setLoadError] = useState(false)
+
   useEffect(() => {
-    fetch("/api/categories").then((r) => r.json()).then(setCategories)
-    fetch("/api/locations").then((r) => r.json()).then(setLocations)
+    fetch("/api/categories").then((r) => r.json()).then(setCategories).catch(() => {})
+    fetch("/api/locations").then((r) => r.json()).then(setLocations).catch(() => {})
   }, [])
 
   const fetchProducts = useCallback(async () => {
     setLoading(true)
+    setLoadError(false)
     const params = new URLSearchParams()
     if (category !== "all") params.set("category", category)
     if (location !== "all") params.set("location", location)
@@ -72,11 +75,18 @@ export default function ProductsPage() {
     params.set("page", String(currentPage))
     params.set("perPage", String(ITEMS_PER_PAGE))
 
-    const res = await fetch(`/api/products?${params.toString()}`)
-    const data = await res.json()
-    setProducts((data.products as ProductRow[]).map((p) => toViewProduct(p, categories)))
-    setTotalPages(data.totalPages ?? 1)
-    setLoading(false)
+    try {
+      const res = await fetch(`/api/products?${params.toString()}`)
+      if (!res.ok) throw new Error("Request failed")
+      const data = await res.json()
+      setProducts((data.products as ProductRow[]).map((p) => toViewProduct(p, categories)))
+      setTotalPages(data.totalPages ?? 1)
+    } catch {
+      setLoadError(true)
+      setProducts([])
+    } finally {
+      setLoading(false)
+    }
   }, [category, location, searchTerm, priceRange, sortBy, currentPage, categories])
 
   useEffect(() => {
@@ -253,6 +263,12 @@ export default function ProductsPage() {
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {loading ? (
             Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)
+          ) : loadError ? (
+            <div className="col-span-full text-center py-12">
+              <h2 className="text-xl font-semibold mb-2">Couldn't load products</h2>
+              <p className="text-muted-foreground mb-4">Check your connection and try again.</p>
+              <Button onClick={fetchProducts}>Retry</Button>
+            </div>
           ) : products.length === 0 ? (
             <div className="col-span-full text-center py-12">
               <h2 className="text-xl font-semibold mb-2">No products found</h2>
