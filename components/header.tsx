@@ -183,9 +183,9 @@ export default function Header() {
                 if (!searchTerm) setIsSearchOpen(false)
               }}
             />
-            <Button type="submit" variant="ghost" size="icon">
-              <Search className="h-5 w-5" />
-              <span className="sr-only">Search</span>
+            <Button type="button" variant="ghost" size="icon" onClick={() => setIsSearchOpen(false)}>
+              <X className="h-5 w-5" />
+              <span className="sr-only">Close search</span>
             </Button>
           </form>
         </div>
