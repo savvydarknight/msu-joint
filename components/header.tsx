@@ -70,7 +70,10 @@ export default function Header() {
           </Sheet>
         </div>
 
-        <Link href="/" className="absolute left-1/2 -translate-x-1/2 font-bold text-xl">
+        <Link
+          href="/"
+          className={`absolute left-1/2 -translate-x-1/2 font-bold text-xl ${isSearchOpen ? "hidden sm:block" : ""}`}
+        >
           MSU Joint
         </Link>
 
