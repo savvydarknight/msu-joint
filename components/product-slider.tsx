@@ -123,12 +123,20 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
         {products.map((product, index) => {
           const isCurrent = index === currentIndex
           const isNext = index === (currentIndex + 1) % totalSlides
-          const positionClass = isCurrent ? "translate-x-0 z-10" : isNext ? "translate-x-full z-0" : "-translate-x-full z-0"
+          const isPrev = index === (currentIndex - 1 + totalSlides) % totalSlides
+          const positionClass = isCurrent
+            ? "translate-x-0 z-10"
+            : isNext
+              ? "translate-x-full z-0"
+              : isPrev
+                ? "-translate-x-full z-0"
+                : "translate-x-full z-0"
+          const transitionClass = isCurrent || isNext || isPrev ? "transition-transform duration-500 ease-out" : "transition-none"
 
           return (
             <div
               key={product.id}
-              className={`slider-item absolute top-0 left-0 w-full h-full transition-transform duration-500 ease-out ${positionClass}`}
+              className={`slider-item absolute top-0 left-0 w-full h-full ${transitionClass} ${positionClass}`}
             >
               <Link href={`/products/${product.id}`} className="block w-full h-full">
                 <div className="relative w-full h-full aspect-[4/3] md:aspect-[16/9]">
