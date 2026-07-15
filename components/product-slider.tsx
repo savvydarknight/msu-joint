@@ -16,7 +16,6 @@ interface ProductSliderProps {
 
 export default function ProductSlider({ products, title }: ProductSliderProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [direction, setDirection] = useState<"left" | "right">("left")
   const [touchStart, setTouchStart] = useState<number | null>(null)
   const [touchEnd, setTouchEnd] = useState<number | null>(null)
   const [isMobile, setIsMobile] = useState(false)
@@ -42,7 +41,6 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
   const nextSlide = () => {
     if (isAnimating) return
 
-    setDirection("left")
     setIsAnimating(true)
     setCurrentIndex((prevIndex) => (prevIndex + 1) % totalSlides)
 
@@ -54,7 +52,6 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
   const prevSlide = () => {
     if (isAnimating) return
 
-    setDirection("right")
     setIsAnimating(true)
     setCurrentIndex((prevIndex) => (prevIndex - 1 + totalSlides) % totalSlides)
 
@@ -125,11 +122,8 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
       >
         {products.map((product, index) => {
           const isCurrent = index === currentIndex
-          const positionClass = isCurrent
-            ? "translate-x-0 z-10"
-            : direction === "left"
-              ? "translate-x-full z-0"
-              : "-translate-x-full z-0"
+          const isNext = index === (currentIndex + 1) % totalSlides
+          const positionClass = isCurrent ? "translate-x-0 z-10" : isNext ? "translate-x-full z-0" : "-translate-x-full z-0"
 
           return (
             <div
@@ -171,7 +165,6 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
             }`}
             onClick={() => {
               if (!isAnimating) {
-                setDirection(index > currentIndex ? "left" : "right")
                 setIsAnimating(true)
                 setCurrentIndex(index)
                 setTimeout(() => setIsAnimating(false), 500)

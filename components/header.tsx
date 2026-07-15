@@ -26,6 +26,7 @@ import { useAuth } from "@/lib/auth/auth-context"
 
 export default function Header() {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
   const router = useRouter()
   const { user, loading, logout } = useAuth()
@@ -43,7 +44,7 @@ export default function Header() {
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-all duration-300">
       <div className="container relative flex h-16 items-center justify-between px-6 sm:px-6">
         <div className="flex items-center gap-2 md:gap-6">
-          <Sheet>
+          <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
                 <Menu className="h-5 w-5" />
@@ -52,15 +53,15 @@ export default function Header() {
             </SheetTrigger>
             <SheetContent side="left" className="w-[240px] sm:w-[300px]">
               <div className="flex flex-col gap-4 mt-6">
-                <Link href="/" className="flex items-center mb-6">
+                <Link href="/" className="flex items-center mb-6" onClick={() => setMobileNavOpen(false)}>
                   <span className="font-bold text-xl">MSU Joint</span>
                 </Link>
 
                 <div className="space-y-1">
-                  <Link href="/" className="block py-2 text-foreground hover:text-primary transition-colors">
+                  <Link href="/" className="block py-2 text-foreground hover:text-primary transition-colors" onClick={() => setMobileNavOpen(false)}>
                     Home
                   </Link>
-                  <Link href="/products" className="block py-2 text-foreground hover:text-primary transition-colors">
+                  <Link href="/products" className="block py-2 text-foreground hover:text-primary transition-colors" onClick={() => setMobileNavOpen(false)}>
                     Products
                   </Link>
                 </div>
