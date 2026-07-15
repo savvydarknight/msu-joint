@@ -43,11 +43,8 @@ export default async function HomePage() {
         <div className="grid gap-6 lg:grid-cols-2 lg:gap-12 items-center">
           <div className="flex flex-col justify-center space-y-4">
             <div className="space-y-2">
-              <h1 className="text-3xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none">
-                Connect with Maseno Comrades
-              </h1>
               <p className="max-w-[600px] text-muted-foreground md:text-xl">
-                Buy and sell items directly with fellow Maseno University students. No middlemen, no fees.
+                Buy and sell items directly. No middlemen, no fees.
               </p>
             </div>
             <div className="flex flex-col gap-2 min-[400px]:flex-row">

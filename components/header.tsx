@@ -38,6 +38,7 @@ export default function Header() {
     if (searchTerm.trim()) {
       router.push(`/products?search=${encodeURIComponent(searchTerm)}`)
     }
+    setIsSearchOpen(false)
   }
 
   return (
