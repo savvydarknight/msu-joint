@@ -70,21 +70,18 @@ export default function Header() {
           </Sheet>
         </div>
 
-        <Link
-          href="/"
-          className={`absolute left-1/2 -translate-x-1/2 font-bold text-xl ${isSearchOpen ? "hidden sm:block" : ""}`}
-        >
+        <Link href="/" className="absolute left-1/2 -translate-x-1/2 font-bold text-xl">
           MSU Joint
         </Link>
 
         <div className="flex items-center gap-2 relative z-10">
-          <form onSubmit={handleSearch} className="flex items-center">
+          <form onSubmit={handleSearch} className="hidden sm:flex items-center">
             {isSearchOpen ? (
               <div className="flex items-center">
                 <Input
                   type="search"
                   placeholder="Search products..."
-                  className="relative z-10 w-[150px] md:w-[200px] lg:w-[300px] transition-all duration-300"
+                  className="relative z-10 w-[200px] lg:w-[300px] transition-all duration-300"
                   autoFocus
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -104,6 +101,11 @@ export default function Header() {
               </Button>
             )}
           </form>
+
+          <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => setIsSearchOpen(true)}>
+            <Search className="h-5 w-5" />
+            <span className="sr-only">Search</span>
+          </Button>
 
           {!loading && user ? (
             <DropdownMenu>
@@ -154,6 +156,26 @@ export default function Header() {
           )}
         </div>
       </div>
+
+      {isSearchOpen && (
+        <form onSubmit={handleSearch} className="sm:hidden border-t px-6 py-2 flex items-center gap-2">
+          <Input
+            type="search"
+            placeholder="Search products..."
+            className="flex-1"
+            autoFocus
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onBlur={() => {
+              if (!searchTerm) setIsSearchOpen(false)
+            }}
+          />
+          <Button type="submit" variant="ghost" size="icon">
+            <Search className="h-5 w-5" />
+            <span className="sr-only">Search</span>
+          </Button>
+        </form>
+      )}
 
       <AlertDialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
         <AlertDialogContent>
