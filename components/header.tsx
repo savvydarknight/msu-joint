@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
-import { Menu, Search, User, LogOut, Settings, MessageSquare } from "lucide-react"
+import { Menu, Search, X, User, LogOut, Settings, MessageSquare } from "lucide-react"
 import { useUnreadChats } from "@/lib/chat/unread-context"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu"
 import {
@@ -102,9 +102,14 @@ export default function Header() {
             )}
           </form>
 
-          <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => setIsSearchOpen(true)}>
-            <Search className="h-5 w-5" />
-            <span className="sr-only">Search</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="sm:hidden"
+            onClick={() => setIsSearchOpen((open) => !open)}
+          >
+            {isSearchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
+            <span className="sr-only">{isSearchOpen ? "Close search" : "Search"}</span>
           </Button>
 
           {!loading && user ? (
@@ -158,7 +163,10 @@ export default function Header() {
       </div>
 
       {isSearchOpen && (
-        <form onSubmit={handleSearch} className="sm:hidden border-t px-6 py-2 flex items-center gap-2">
+        <form
+          onSubmit={handleSearch}
+          className="sm:hidden absolute left-0 right-0 top-full border-t bg-background px-6 py-2 flex items-center gap-2 shadow-md"
+        >
           <Input
             type="search"
             placeholder="Search products..."
