@@ -106,10 +106,10 @@ export default function Header() {
             variant="ghost"
             size="icon"
             className="sm:hidden"
-            onClick={() => setIsSearchOpen((open) => !open)}
+            onClick={() => setIsSearchOpen(true)}
           >
-            {isSearchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-            <span className="sr-only">{isSearchOpen ? "Close search" : "Search"}</span>
+            <Search className="h-5 w-5" />
+            <span className="sr-only">Search</span>
           </Button>
 
           {!loading && user ? (
