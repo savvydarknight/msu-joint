@@ -949,6 +949,7 @@ export default function ChatThreadPage() {
   const isBuyer = conversation.buyer_id === user.id
   const other = isBuyer ? conversation.seller : conversation.buyer
   const isOtherOnline = !!other && onlineUsers.has(other.id)
+  const displayName = conversation.is_support ? "MSU Joint Support" : other?.name || "User"
 
   return (
     <div className="fixed inset-x-0 top-0 bottom-0 flex flex-col overflow-hidden bg-background">
@@ -958,17 +959,19 @@ export default function ChatThreadPage() {
         </Button>
         <div className="relative">
           <Avatar className="h-9 w-9">
-            <AvatarImage src={other?.avatar_url} alt={other?.name} />
-            <AvatarFallback>{getInitials(other?.name || "")}</AvatarFallback>
+            <AvatarImage src={other?.avatar_url} alt={displayName} />
+            <AvatarFallback>{conversation.is_support ? "MJ" : getInitials(other?.name || "")}</AvatarFallback>
           </Avatar>
           {isOtherOnline && (
             <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-background" />
           )}
         </div>
         <div className="min-w-0">
-          <p className="font-medium truncate">{other?.name || "User"}</p>
+          <p className="font-medium truncate">{displayName}</p>
           <p className="text-xs text-muted-foreground truncate">
-            {isOtherOnline ? (
+            {conversation.is_support ? (
+              "Our team typically replies within a day"
+            ) : isOtherOnline ? (
               <span className="text-green-600 dark:text-green-400">Online</span>
             ) : (
               formatLastSeen(other?.last_seen_at) || " "

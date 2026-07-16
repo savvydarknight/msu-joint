@@ -62,6 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         conversation_id: conversationId,
         sender_id: user.id,
         body,
+        attachment_type: "product",
         attachment_product_id: id,
       })
     }

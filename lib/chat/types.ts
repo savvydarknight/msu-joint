@@ -14,6 +14,7 @@ export interface ConversationRow {
   buyer_deleted_at: string | null
   seller_deleted_at: string | null
   created_at: string
+  is_support?: boolean
   buyer?: ChatParticipant
   seller?: ChatParticipant
   product?: { id: string; title: string; image_url?: string } | null

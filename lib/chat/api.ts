@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/client"
 import type { ConversationRow, MessageRow, ConversationListItem } from "@/lib/chat/types"
 
 const CONVERSATION_SELECT = `
-  id, product_id, buyer_id, seller_id, last_message_at, buyer_deleted_at, seller_deleted_at, created_at,
+  id, product_id, buyer_id, seller_id, last_message_at, buyer_deleted_at, seller_deleted_at, created_at, is_support,
   buyer:buyer_id(id, name, avatar_url, last_seen_at),
   seller:seller_id(id, name, avatar_url, last_seen_at),
   product:product_id(id, title, image_url)
@@ -61,7 +61,11 @@ export async function listConversations(userId: string): Promise<ConversationLis
     })
     .map((c) => {
       const isBuyer = c.buyer_id === userId
-      const other = isBuyer ? c.seller : c.buyer
+      const other = c.is_support
+        ? { id: "support", name: "MSU Joint Support", avatar_url: null, last_seen_at: null }
+        : isBuyer
+          ? c.seller
+          : c.buyer
       const messages = (c.messages ?? []) as any[]
       const sorted = [...messages].sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()

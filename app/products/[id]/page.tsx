@@ -31,6 +31,7 @@ export default function ProductPage() {
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false)
   const [reportReason, setReportReason] = useState("prohibited")
   const [reportNote, setReportNote] = useState("")
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false)
   const [isStartingChat, setIsStartingChat] = useState(false)
 
   const [product, setProduct] = useState<ViewProduct | null>(null)
@@ -156,6 +157,7 @@ export default function ProductPage() {
   }
 
   const handleReportSubmit = async () => {
+    setIsSubmittingReport(true)
     try {
       const res = await fetch(`/api/products/${product.id}/report`, {
         method: "POST",
@@ -164,16 +166,18 @@ export default function ProductPage() {
       })
       if (!res.ok) throw new Error()
       toast({ title: "Report submitted", description: "Thank you for your feedback. We'll review this product." })
+      setReportReason("prohibited")
+      setReportNote("")
+      setIsReportDialogOpen(false)
     } catch {
       toast({
         title: "Couldn't submit report",
         description: "Please try again in a moment.",
         variant: "destructive",
       })
+    } finally {
+      setIsSubmittingReport(false)
     }
-    setReportReason("prohibited")
-    setReportNote("")
-    setIsReportDialogOpen(false)
   }
 
   return (
@@ -373,7 +377,7 @@ export default function ProductPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
+      <Dialog open={isReportDialogOpen} onOpenChange={(open) => !isSubmittingReport && setIsReportDialogOpen(open)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Report this product</DialogTitle>
@@ -415,8 +419,19 @@ export default function ProductPage() {
                 maxLength={1000}
               />
             </div>
-            <Button className="w-full mt-2" onClick={handleReportSubmit} disabled={reportReason === "other" && !reportNote.trim()}>
-              Submit Report
+            <Button
+              className="w-full mt-2"
+              onClick={handleReportSubmit}
+              disabled={isSubmittingReport || (reportReason === "other" && !reportNote.trim())}
+            >
+              {isSubmittingReport ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                "Submit Report"
+              )}
             </Button>
           </div>
         </DialogContent>
