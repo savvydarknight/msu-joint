@@ -21,7 +21,7 @@ const categoryIcons: Record<string, React.ReactNode> = {
 export default async function HomePage() {
   const supabase = await createClient()
 
-  const [{ data: categoriesData }, { data: productsData }] = await Promise.all([
+  const [{ data: categoriesData }, { data: productsData }, { data: featuredData }] = await Promise.all([
     supabase.from("categories").select("*").order("sort_order", { ascending: true, nullsFirst: false }),
     supabase
       .from("products")
@@ -30,11 +30,19 @@ export default async function HomePage() {
       .neq("category", "gas")
       .order("created_at", { ascending: false })
       .limit(16),
+    supabase
+      .from("products")
+      .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")
+      .eq("status", "active")
+      .eq("is_featured", true)
+      .order("featured_order", { ascending: true, nullsFirst: false })
+      .limit(8),
   ])
 
   const categories: CategoryRow[] = (categoriesData ?? []).filter((c) => c.slug !== "gas")
   const products = ((productsData ?? []) as ProductRow[]).map((p) => toViewProduct(p, categories))
-  const sliderProducts = products.slice(0, 8)
+  const featuredRows = ((featuredData ?? []) as ProductRow[]).map((p) => toViewProduct(p, categories))
+  const sliderProducts = featuredRows.length > 0 ? featuredRows : products.slice(0, 8)
   const featuredProducts = products.slice(0, 8)
 
   return (

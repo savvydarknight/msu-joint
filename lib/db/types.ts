@@ -43,6 +43,8 @@ export interface ProductRow {
   category_fields?: Record<string, string>
   created_at: string
   updated_at: string
+  is_featured?: boolean
+  featured_order?: number | null
   seller?: SellerInfo
 }
 
