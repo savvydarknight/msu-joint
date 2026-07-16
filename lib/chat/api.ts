@@ -52,7 +52,12 @@ export async function listConversations(userId: string): Promise<ConversationLis
   return (data as any[])
     .filter((c) => {
       const isBuyer = c.buyer_id === userId
-      return isBuyer ? !c.buyer_deleted_at : !c.seller_deleted_at
+      if (!(isBuyer ? !c.buyer_deleted_at : !c.seller_deleted_at)) return false
+      if (c.is_support) {
+        const messages = (c.messages ?? []) as any[]
+        return messages.some((m) => m.sender_id !== userId)
+      }
+      return true
     })
     .map((c) => {
       const isBuyer = c.buyer_id === userId

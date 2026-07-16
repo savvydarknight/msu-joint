@@ -4,7 +4,7 @@ import type React from "react"
 
 import Link from "next/link"
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -25,6 +25,9 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { useAuth } from "@/lib/auth/auth-context"
 
 export default function Header() {
+  const pathname = usePathname()
+  const isChatThread = pathname?.startsWith("/chat/")
+  const isChatList = pathname === "/chats"
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
@@ -40,6 +43,8 @@ export default function Header() {
     }
     setIsSearchOpen(false)
   }
+
+  if (isChatThread || isChatList) return null
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-all duration-300">

@@ -30,7 +30,7 @@ export default function ProductPage() {
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false)
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false)
   const [reportReason, setReportReason] = useState("prohibited")
-  const [otherReasonText, setOtherReasonText] = useState("")
+  const [reportNote, setReportNote] = useState("")
   const [isStartingChat, setIsStartingChat] = useState(false)
 
   const [product, setProduct] = useState<ViewProduct | null>(null)
@@ -147,13 +147,20 @@ export default function ProductPage() {
     }
   }
 
+  const REPORT_REASON_LABELS: Record<string, string> = {
+    prohibited: "Prohibited item",
+    fraudulent: "Fraudulent listing",
+    duplicate: "Duplicate listing",
+    incorrect: "Incorrect information",
+    other: "Other",
+  }
+
   const handleReportSubmit = async () => {
-    const reasonText = reportReason === "other" ? otherReasonText : reportReason
     try {
       const res = await fetch(`/api/products/${product.id}/report`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: reasonText }),
+        body: JSON.stringify({ reason: REPORT_REASON_LABELS[reportReason] || reportReason, note: reportNote }),
       })
       if (!res.ok) throw new Error()
       toast({ title: "Report submitted", description: "Thank you for your feedback. We'll review this product." })
@@ -165,7 +172,7 @@ export default function ProductPage() {
       })
     }
     setReportReason("prohibited")
-    setOtherReasonText("")
+    setReportNote("")
     setIsReportDialogOpen(false)
   }
 
@@ -395,13 +402,20 @@ export default function ProductPage() {
                 <Label htmlFor="other">Other</Label>
               </div>
             </RadioGroup>
-            {reportReason === "other" && (
-              <div className="space-y-2">
-                <Label htmlFor="otherReason">Please specify:</Label>
-                <Textarea id="otherReason" placeholder="Please provide details about your report" value={otherReasonText} onChange={(e) => setOtherReasonText(e.target.value)} className="min-h-[80px]" />
-              </div>
-            )}
-            <Button className="w-full mt-2" onClick={handleReportSubmit} disabled={reportReason === "other" && !otherReasonText.trim()}>
+            <div className="space-y-2">
+              <Label htmlFor="reportNote">
+                Additional details {reportReason === "other" ? "" : "(optional)"}
+              </Label>
+              <Textarea
+                id="reportNote"
+                placeholder="Add any details that might help us review this report"
+                value={reportNote}
+                onChange={(e) => setReportNote(e.target.value)}
+                className="min-h-[80px]"
+                maxLength={1000}
+              />
+            </div>
+            <Button className="w-full mt-2" onClick={handleReportSubmit} disabled={reportReason === "other" && !reportNote.trim()}>
               Submit Report
             </Button>
           </div>

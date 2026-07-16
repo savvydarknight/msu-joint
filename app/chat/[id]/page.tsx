@@ -951,7 +951,7 @@ export default function ChatThreadPage() {
   const isOtherOnline = !!other && onlineUsers.has(other.id)
 
   return (
-    <div className="fixed inset-x-0 top-16 bottom-0 flex flex-col overflow-hidden bg-background">
+    <div className="fixed inset-x-0 top-0 bottom-0 flex flex-col overflow-hidden bg-background">
       <div className="flex items-center gap-3 border-b px-4 py-3 shrink-0">
         <Button variant="ghost" size="icon" onClick={() => router.push("/chats")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
