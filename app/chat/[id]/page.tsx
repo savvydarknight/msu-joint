@@ -1169,7 +1169,7 @@ export default function ChatThreadPage() {
                         href={`/products/${message.attachment_product.id}`}
                         className="block w-full rounded-xl border border-primary/30 bg-primary/5 p-2.5 mb-1 hover:bg-primary/10 transition-colors"
                       >
-                        <span className="flex items-center gap-1 text-[11px] font-medium text-primary mb-1.5">
+                        <span className="flex items-center gap-1 text-[12px] font-medium text-primary mb-1.5">
                           <Package className="h-3 w-3" />
                           Product
                         </span>
@@ -1198,7 +1198,7 @@ export default function ChatThreadPage() {
                       />
                     )}
                     <div
-                      className={`flex items-center gap-1 mt-1 text-[10px] text-muted-foreground ${
+                      className={`flex items-center gap-1 mt-1 text-[11px] text-muted-foreground ${
                         isMine ? "justify-end" : ""
                       }`}
                     >

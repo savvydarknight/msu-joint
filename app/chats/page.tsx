@@ -368,7 +368,7 @@ export default function ChatsPage() {
                       )
                     ) : (
                       conversation.unreadCount > 0 && (
-                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground shrink-0">
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-medium text-primary-foreground shrink-0">
                           {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
                         </span>
                       )
