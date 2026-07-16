@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     .eq("status", "active")
 
   if (category && category !== "all") query = query.eq("category", category)
+  query = query.neq("category", "gas")
   if (location && location !== "all") query = query.eq("location", location)
   if (search) query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`)
   if (minPrice) query = query.gte("price_amount", Number(minPrice))

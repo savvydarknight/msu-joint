@@ -65,6 +65,9 @@ export default function Header() {
                   <Link href="/products" className="block py-2 text-foreground hover:text-primary transition-colors" onClick={() => setMobileNavOpen(false)}>
                     Products
                   </Link>
+                  <Link href="/gas-refills" className="block py-2 text-foreground hover:text-primary transition-colors" onClick={() => setMobileNavOpen(false)}>
+                    Gas Refills
+                  </Link>
                 </div>
               </div>
             </SheetContent>

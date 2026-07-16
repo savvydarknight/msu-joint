@@ -27,11 +27,12 @@ export default async function HomePage() {
       .from("products")
       .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")
       .eq("status", "active")
+      .neq("category", "gas")
       .order("created_at", { ascending: false })
       .limit(16),
   ])
 
-  const categories: CategoryRow[] = categoriesData ?? []
+  const categories: CategoryRow[] = (categoriesData ?? []).filter((c) => c.slug !== "gas")
   const products = ((productsData ?? []) as ProductRow[]).map((p) => toViewProduct(p, categories))
   const sliderProducts = products.slice(0, 8)
   const featuredProducts = products.slice(0, 8)
