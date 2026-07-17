@@ -126,6 +126,8 @@ export async function sendMessage(params: {
   attachmentType?: "image" | "video" | "file" | "product"
   attachmentName?: string
   attachmentSize?: number
+  attachmentWidth?: number
+  attachmentHeight?: number
   attachmentProductId?: string
   replyToMessageId?: string
 }) {
@@ -140,6 +142,8 @@ export async function sendMessage(params: {
       attachment_type: params.attachmentType || null,
       attachment_name: params.attachmentName || null,
       attachment_size: params.attachmentSize || null,
+      attachment_width: params.attachmentWidth || null,
+      attachment_height: params.attachmentHeight || null,
       attachment_product_id: params.attachmentProductId || null,
       reply_to_message_id: params.replyToMessageId || null,
     })

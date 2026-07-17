@@ -23,9 +23,18 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle, Ban, Package } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle, Ban } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
+
+const MEDIA_BOX_MAX_WIDTH = 280
+const MEDIA_BOX_MAX_HEIGHT = 256
+
+function getMediaBoxSize(width?: number | null, height?: number | null) {
+  if (!width || !height) return { width: MEDIA_BOX_MAX_WIDTH, height: MEDIA_BOX_MAX_HEIGHT }
+  const scale = Math.min(MEDIA_BOX_MAX_WIDTH / width, MEDIA_BOX_MAX_HEIGHT / height, 1)
+  return { width: Math.round(width * scale), height: Math.round(height * scale) }
+}
 
 function getInitials(name: string) {
   if (!name) return "U"
@@ -299,7 +308,7 @@ function formatFileSize(bytes: number) {
 
 function LargeMediaPlaceholder({ type, size }: { type: "image" | "video"; size?: number | null }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-1.5 w-[200px] h-40 bg-muted/50 rounded-xl">
+    <div className="flex flex-col items-center justify-center gap-1.5 w-full h-full bg-muted/50 rounded-xl">
       {type === "image" ? (
         <ImageIcon className="h-6 w-6 text-muted-foreground" />
       ) : (
@@ -862,6 +871,8 @@ export default function ChatThreadPage() {
                 attachmentType: attachment.type,
                 attachmentName: attachment.name,
                 attachmentSize: attachment.size,
+                attachmentWidth: attachment.width,
+                attachmentHeight: attachment.height,
                 replyToMessageId: !firstBodyUsed ? replyTo?.id : undefined,
               })
               if (error) throw new Error(error.message)
@@ -1085,7 +1096,8 @@ export default function ChatThreadPage() {
                             originY: r.top + r.height / 2,
                           })
                         }}
-                        className="block mb-1 overflow-hidden rounded-xl"
+                        className="block mb-1 overflow-hidden rounded-xl bg-muted/50"
+                        style={getMediaBoxSize(message.attachment_width, message.attachment_height)}
                       >
                         {!resolvedAttachmentUrl ? (
                           <LargeMediaPlaceholder type="image" size={message.attachment_size} />
@@ -1095,9 +1107,11 @@ export default function ChatThreadPage() {
                           <Image
                             src={resolvedAttachmentUrl}
                             alt={message.attachment_name || "Image"}
-                            width={280}
-                            height={280}
-                            className="object-cover max-h-64 w-auto rounded-xl transition-transform hover:scale-[1.02]"
+                            {...getMediaBoxSize(message.attachment_width, message.attachment_height)}
+                            className="h-full w-full object-cover rounded-xl transition-[opacity,transform] duration-300 opacity-0 hover:scale-[1.02]"
+                            onLoad={(e) => {
+                              e.currentTarget.style.opacity = "1"
+                            }}
                           />
                         )}
                       </button>
@@ -1116,7 +1130,8 @@ export default function ChatThreadPage() {
                             originY: r.top + r.height / 2,
                           })
                         }}
-                        className="relative block mb-1 overflow-hidden rounded-xl group"
+                        className="relative block mb-1 overflow-hidden rounded-xl group bg-muted/50"
+                        style={getMediaBoxSize(message.attachment_width, message.attachment_height)}
                       >
                         {!resolvedAttachmentUrl ? (
                           <LargeMediaPlaceholder type="video" size={message.attachment_size} />
@@ -1124,7 +1139,15 @@ export default function ChatThreadPage() {
                           <LargeMediaPlaceholder type="video" size={message.attachment_size} />
                         ) : (
                           <>
-                            <video src={resolvedAttachmentUrl} className="max-h-64 w-auto rounded-xl" muted preload="metadata" />
+                            <video
+                              src={resolvedAttachmentUrl}
+                              className="h-full w-full object-cover rounded-xl transition-opacity duration-300 opacity-0"
+                              muted
+                              preload="metadata"
+                              onLoadedData={(e) => {
+                                e.currentTarget.style.opacity = "1"
+                              }}
+                            />
                             <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/30 transition-colors">
                               <span className="flex items-center justify-center h-12 w-12 rounded-full bg-white/90 text-black">
                                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 ml-0.5">
@@ -1169,10 +1192,6 @@ export default function ChatThreadPage() {
                         href={`/products/${message.attachment_product.id}`}
                         className="block w-full rounded-xl border border-primary/30 bg-primary/5 p-2.5 mb-1 hover:bg-primary/10 transition-colors"
                       >
-                        <span className="flex items-center gap-1 text-[12px] font-medium text-primary mb-1.5">
-                          <Package className="h-3 w-3" />
-                          Product
-                        </span>
                         <span className="flex items-center gap-3">
                           {message.attachment_product.image_url && (
                             <Image
@@ -1371,7 +1390,14 @@ export default function ChatThreadPage() {
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
             className="resize-none bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
-            style={{ border: "none", outline: "none", boxShadow: "none", minHeight: "29px", maxHeight: "128px" }}
+            style={{
+              border: "none",
+              outline: "none",
+              boxShadow: "none",
+              minHeight: "29px",
+              maxHeight: "128px",
+              fontSize: "0.98rem",
+            }}
           />
           {draft.length > MAX_MESSAGE_LENGTH - 200 && (
             <p className="px-1 text-xs text-muted-foreground text-right">
