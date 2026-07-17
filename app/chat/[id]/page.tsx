@@ -1205,11 +1205,11 @@ export default function ChatThreadPage() {
                       <span>{formatTime(message.created_at)}</span>
                       {isMine &&
                         (message.read_at ? (
-                          <CheckCheck className="h-3 w-3 text-primary" />
+                          <CheckCheck className="h-[13.56px] w-[13.56px] text-primary" />
                         ) : isOtherOnline ? (
-                          <CheckCheck className="h-3 w-3" />
+                          <CheckCheck className="h-[13.56px] w-[13.56px]" />
                         ) : (
-                          <Check className="h-3 w-3" />
+                          <Check className="h-[13.56px] w-[13.56px]" />
                         ))}
                     </div>
                   </div>

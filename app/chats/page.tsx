@@ -14,7 +14,6 @@ import {
 } from "@/lib/chat/api"
 import { subscribeToOnlineUsers } from "@/lib/chat/presence"
 import type { ConversationListItem } from "@/lib/chat/types"
-import { formatRelativeTime } from "@/utils/date-utils"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
@@ -44,6 +43,21 @@ function getInitials(name: string) {
   const parts = name.trim().split(" ")
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase()
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
+}
+
+function formatRelativeTime(date: string) {
+  const diffMs = Date.now() - new Date(date).getTime()
+  const diffSec = Math.floor(diffMs / 1000)
+  const diffMin = Math.floor(diffSec / 60)
+  const diffHour = Math.floor(diffMin / 60)
+  const diffDay = Math.floor(diffHour / 24)
+
+  if (diffSec < 5) return "just now"
+  if (diffSec < 60) return `${diffSec} seconds ago`
+  if (diffMin < 60) return `${diffMin}m ago`
+  if (diffHour < 24) return `${diffHour}h ago`
+  if (diffDay < 7) return `${diffDay}d ago`
+  return new Date(date).toLocaleDateString()
 }
 
 const LONG_PRESS_MS = 450
