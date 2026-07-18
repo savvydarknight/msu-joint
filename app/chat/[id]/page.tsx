@@ -563,6 +563,7 @@ export default function ChatThreadPage() {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [vvHeight, setVvHeight] = useState<number | null>(null)
 
   useEffect(() => {
     const el = textareaRef.current
@@ -570,6 +571,32 @@ export default function ChatThreadPage() {
     el.style.height = "auto"
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`
   }, [draft])
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+
+    let lastHeight = viewport.height
+    setVvHeight(viewport.height)
+
+    const handleViewportResize = () => {
+      const container = scrollRef.current
+      const grew = viewport.height > lastHeight
+      lastHeight = viewport.height
+      setVvHeight(viewport.height)
+      if (!container || !grew) return
+
+      const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight
+      if (distanceFromBottom < 300) {
+        requestAnimationFrame(() => {
+          container.scrollTop = container.scrollHeight
+        })
+      }
+    }
+
+    viewport.addEventListener("resize", handleViewportResize)
+    return () => viewport.removeEventListener("resize", handleViewportResize)
+  }, [])
 
   useEffect(() => {
     const pending = messages
@@ -970,7 +997,10 @@ export default function ChatThreadPage() {
   const displayName = conversation.is_support ? "MSU Joint Support" : other?.name || "User"
 
   return (
-    <div className="fixed inset-x-0 top-0 bottom-0 flex flex-col overflow-hidden bg-background">
+    <div
+      className="fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-background h-[100dvh]"
+      style={vvHeight && typeof window !== "undefined" && window.innerWidth < 768 ? { height: vvHeight } : undefined}
+    >
       <div className="flex items-center gap-3 border-b px-4 py-3 shrink-0">
         <Button variant="ghost" size="icon" onClick={() => router.push("/chats")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
@@ -1403,7 +1433,7 @@ export default function ChatThreadPage() {
               boxShadow: "none",
               minHeight: "24px",
               maxHeight: "128px",
-              fontSize: "1.078rem",
+              fontSize: "1.132rem",
             }}
           />
 
