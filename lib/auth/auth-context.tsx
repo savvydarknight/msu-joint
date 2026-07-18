@@ -46,8 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function loadProfile(authUser: User) {
     const { data: profile } = await supabase.from("profiles").select("*").eq("id", authUser.id).single()
 
-    if (!profile || profile.role !== "buyer") {
+    if (!profile || profile.role !== "buyer" || profile.is_banned) {
       // Seller/admin accounts don't belong on the buyer site - keep account types separate.
+      // Banned accounts are signed out wherever they're currently logged in.
       await supabase.auth.signOut()
       setUser(null)
       setSession(null)
@@ -162,6 +163,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!profile || profile.role !== "buyer") {
         await supabase.auth.signOut()
         return { success: false, message: "This account isn't a buyer account. Sellers should use the seller dashboard." }
+      }
+
+      if (profile.is_banned) {
+        await supabase.auth.signOut()
+        return { success: false, message: "This account has been disabled. Contact support if you think this is a mistake." }
       }
 
       return { success: true }

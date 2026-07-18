@@ -24,6 +24,13 @@ import {
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { useAuth } from "@/lib/auth/auth-context"
 
+function getInitials(name: string) {
+  if (!name) return "U"
+  const parts = name.trim().split(" ")
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase()
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
+}
+
 export default function Header() {
   const pathname = usePathname()
   const isChatThread = pathname?.startsWith("/chat/")
@@ -128,12 +135,12 @@ export default function Header() {
                   {user.avatar_url ? (
                     <Avatar className="h-7 w-7">
                       <AvatarImage src={user.avatar_url} alt={user.name} />
-                      <AvatarFallback>
-                        <User className="h-4 w-4" />
-                      </AvatarFallback>
+                      <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                     </Avatar>
                   ) : (
-                    <User className="h-5 w-5" />
+                    <Avatar className="h-7 w-7">
+                      <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+                    </Avatar>
                   )}
                   {hasUnread && (
                     <span className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-background" />
