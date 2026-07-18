@@ -23,7 +23,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
-import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Plus, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle, Ban } from "lucide-react"
+import { ArrowLeft, Paperclip, Loader2, FileText, X, Check, CheckCheck, Image as ImageIcon, ArrowUp, ChevronDown, Reply, Download, FileType2, PlayCircle, Ban } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 
@@ -563,6 +563,13 @@ export default function ChatThreadPage() {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = "auto"
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`
+  }, [draft])
 
   useEffect(() => {
     const pending = messages
@@ -1363,7 +1370,7 @@ export default function ChatThreadPage() {
           </div>
         )}
 
-        <div className="flex flex-col gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 px-3 py-1 focus-within:border-ring transition-colors">
+        <div className="flex items-end gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 pl-4 pr-1.5 py-1.5 focus-within:border-ring transition-colors">
           <input
             ref={fileInputRef}
             type="file"
@@ -1389,72 +1396,70 @@ export default function ChatThreadPage() {
             placeholder="Type a message..."
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
-            className="resize-none bg-transparent px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="flex-1 resize-none overflow-y-auto bg-transparent px-1 py-1.5 focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{
               border: "none",
               outline: "none",
               boxShadow: "none",
               minHeight: "29px",
               maxHeight: "128px",
-              fontSize: "0.98rem",
+              fontSize: "1.078rem",
             }}
           />
-          {draft.length > MAX_MESSAGE_LENGTH - 200 && (
-            <p className="px-1 text-xs text-muted-foreground text-right">
-              {draft.length}/{MAX_MESSAGE_LENGTH}
-            </p>
-          )}
 
-          <div className="flex items-center justify-between">
-            <Popover open={attachMenuOpen} onOpenChange={setAttachMenuOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 h-9 w-9 rounded-full"
-                  aria-label="Add attachment"
-                >
-                  <Plus className="h-5 w-5" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent side="top" align="start" className="w-48 p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAttachMenuOpen(false)
-                    fileInputRef.current?.click()
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
-                >
-                  <Paperclip className="h-4 w-4" />
-                  Attach files
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAttachMenuOpen(false)
-                    photoInputRef.current?.click()
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
-                >
-                  <ImageIcon className="h-4 w-4" />
-                  Photos
-                </button>
-              </PopoverContent>
-            </Popover>
+          <Popover open={attachMenuOpen} onOpenChange={setAttachMenuOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0 h-9 w-9 rounded-full"
+                aria-label="Add attachment"
+              >
+                <Paperclip className="h-5 w-5" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="end" className="w-48 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAttachMenuOpen(false)
+                  fileInputRef.current?.click()
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <Paperclip className="h-4 w-4" />
+                Attach files
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAttachMenuOpen(false)
+                  photoInputRef.current?.click()
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <ImageIcon className="h-4 w-4" />
+                Photos
+              </button>
+            </PopoverContent>
+          </Popover>
 
-            <Button
-              size="icon"
-              className="shrink-0 h-9 w-9"
-              style={{ borderRadius: "9999px" }}
-              onClick={handleSend}
-              disabled={isSending || (!draft.trim() && pendingFiles.length === 0 && !pendingProduct)}
-              aria-label="Send message"
-            >
-              {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
-            </Button>
-          </div>
+          <Button
+            size="icon"
+            className="shrink-0 h-11 w-11"
+            style={{ borderRadius: "9999px" }}
+            onClick={handleSend}
+            disabled={isSending || (!draft.trim() && pendingFiles.length === 0 && !pendingProduct)}
+            aria-label="Send message"
+          >
+            {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
+          </Button>
         </div>
+        {draft.length > MAX_MESSAGE_LENGTH - 200 && (
+          <p className="px-1 pt-1 max-w-2xl mx-auto text-xs text-muted-foreground text-right">
+            {draft.length}/{MAX_MESSAGE_LENGTH}
+          </p>
+        )}
       </div>
       )}
 

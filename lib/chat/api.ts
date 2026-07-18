@@ -132,23 +132,30 @@ export async function sendMessage(params: {
   replyToMessageId?: string
 }) {
   const supabase = createClient()
-  const { data, error } = await supabase
-    .from("messages")
-    .insert({
-      conversation_id: params.conversationId,
-      sender_id: params.senderId,
-      body: params.body || null,
-      attachment_url: params.attachmentUrl || null,
-      attachment_type: params.attachmentType || null,
-      attachment_name: params.attachmentName || null,
-      attachment_size: params.attachmentSize || null,
-      attachment_width: params.attachmentWidth || null,
-      attachment_height: params.attachmentHeight || null,
-      attachment_product_id: params.attachmentProductId || null,
-      reply_to_message_id: params.replyToMessageId || null,
-    })
-    .select(MESSAGE_SELECT)
-    .single()
+  const basePayload = {
+    conversation_id: params.conversationId,
+    sender_id: params.senderId,
+    body: params.body || null,
+    attachment_url: params.attachmentUrl || null,
+    attachment_type: params.attachmentType || null,
+    attachment_name: params.attachmentName || null,
+    attachment_size: params.attachmentSize || null,
+    attachment_product_id: params.attachmentProductId || null,
+    reply_to_message_id: params.replyToMessageId || null,
+  }
+  const withDimensions = {
+    ...basePayload,
+    ...(params.attachmentWidth ? { attachment_width: params.attachmentWidth } : {}),
+    ...(params.attachmentHeight ? { attachment_height: params.attachmentHeight } : {}),
+  }
+
+  let { data, error } = await supabase.from("messages").insert(withDimensions).select(MESSAGE_SELECT).single()
+
+  // attachment_width/height may not exist yet if that migration hasn't run.
+  // Don't let that block sending — retry without them.
+  if (error && /attachment_(width|height)/.test(error.message || "")) {
+    ;({ data, error } = await supabase.from("messages").insert(basePayload).select(MESSAGE_SELECT).single())
+  }
 
   return { data: data as unknown as MessageRow | null, error }
 }
