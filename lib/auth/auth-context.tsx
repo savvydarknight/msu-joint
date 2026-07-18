@@ -12,7 +12,7 @@ type AuthContextType = {
   session: Session | null
   loading: boolean
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>
-  register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; message?: string }>
+  register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; message?: string; needsEmailConfirmation?: boolean }>
   logout: () => Promise<void>
   refreshProfile: () => Promise<void>
 }
@@ -144,7 +144,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ email, success: !error }),
       }).catch(() => {})
 
-      if (error) return { success: false, message: "Invalid email or password." }
+      if (error) {
+        if (error.message.toLowerCase().includes("email not confirmed")) {
+          return {
+            success: false,
+            message: "Please confirm your email before logging in — check your inbox for the confirmation link.",
+          }
+        }
+        if (error.message.toLowerCase().includes("rate limit")) {
+          return { success: false, message: "Too many attempts. Please wait a while before trying again." }
+        }
+        return { success: false, message: "Invalid email or password." }
+      }
 
       const { data: profile } = await supabase.from("profiles").select("*").eq("id", data.user.id).single()
 
@@ -162,13 +173,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (data: { name: string; email: string; password: string }) => {
     setLoading(true)
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data: signUpData, error } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
         options: { data: { name: data.name, role: "buyer" } },
       })
-      if (error) return { success: false, message: error.message }
-      return { success: true }
+      if (error) {
+        let message = error.message
+        if (message.toLowerCase().includes("already registered")) {
+          message = "An account with that email already exists."
+        } else if (message.toLowerCase().includes("rate limit")) {
+          message = "Too many attempts. Please wait a while before trying again."
+        }
+        return { success: false, message }
+      }
+      return { success: true, needsEmailConfirmation: !signUpData.session }
     } finally {
       setLoading(false)
     }

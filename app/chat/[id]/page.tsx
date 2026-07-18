@@ -584,6 +584,10 @@ export default function ChatThreadPage() {
       const grew = viewport.height > lastHeight
       lastHeight = viewport.height
       setVvHeight(viewport.height)
+      // The page itself should never need to scroll (our container is
+      // fixed and sized to the viewport), but some mobile browsers leave
+      // it offset after the keyboard closes. Force it back.
+      window.scrollTo(0, 0)
       if (!container || !grew) return
 
       const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight
@@ -594,8 +598,16 @@ export default function ChatThreadPage() {
       }
     }
 
+    const handleViewportScroll = () => {
+      window.scrollTo(0, 0)
+    }
+
     viewport.addEventListener("resize", handleViewportResize)
-    return () => viewport.removeEventListener("resize", handleViewportResize)
+    viewport.addEventListener("scroll", handleViewportScroll)
+    return () => {
+      viewport.removeEventListener("resize", handleViewportResize)
+      viewport.removeEventListener("scroll", handleViewportScroll)
+    }
   }, [])
 
   useEffect(() => {

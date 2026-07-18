@@ -8,9 +8,6 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-3">
             <h3 className="text-lg font-semibold">MSU Joint</h3>
-            <p className="text-sm text-muted-foreground">
-              Connecting Maseno University comrades to buy and sell items directly.
-            </p>
             <div className="flex space-x-4">
               <Link
                 href="/social/facebook"

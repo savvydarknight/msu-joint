@@ -98,7 +98,11 @@ export default function RegisterPage() {
       })
 
       if (result.success) {
-        setIsSuccess(true)
+        if (result.needsEmailConfirmation) {
+          setIsSuccess(true)
+        } else {
+          window.location.href = "/"
+        }
       } else {
         setError(result.message || "Registration failed. Please try again.")
       }

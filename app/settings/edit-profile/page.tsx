@@ -57,7 +57,7 @@ export default function EditProfilePage() {
       case "phone":
       case "whatsapp":
         if (!value.trim()) return null
-        if (!isValidKenyanPhone(value)) return "Enter a valid Kenyan number, e.g. 0712345678"
+        if (!isValidKenyanPhone(value)) return "Enter a valid number, e.g. 0712345678"
         return null
       case "location":
         if (value.length > 100) return "Keep it under 100 characters"
