@@ -1370,7 +1370,7 @@ export default function ChatThreadPage() {
           </div>
         )}
 
-        <div className="flex items-end gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 pl-4 pr-1.5 py-1.5 focus-within:border-ring transition-colors">
+        <div className="flex items-center gap-2 max-w-2xl mx-auto rounded-3xl border bg-muted/40 pl-4 pr-1.5 py-1.5 focus-within:border-ring transition-colors">
           <input
             ref={fileInputRef}
             type="file"
@@ -1396,12 +1396,12 @@ export default function ChatThreadPage() {
             placeholder="Type a message..."
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
-            className="flex-1 resize-none overflow-y-auto bg-transparent px-1 py-1.5 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="flex-1 resize-none overflow-y-auto bg-transparent px-1 py-0 leading-[1.3] focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{
               border: "none",
               outline: "none",
               boxShadow: "none",
-              minHeight: "29px",
+              minHeight: "24px",
               maxHeight: "128px",
               fontSize: "1.078rem",
             }}
