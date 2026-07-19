@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { getResendClient, generateVerificationCode } from "@/lib/resend"
+import { getResendClient } from "@/lib/resend"
+import { issueVerificationCode } from "@/lib/otp"
 
 export async function POST(request: Request) {
   try {
@@ -35,20 +36,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "That email is already in use." }, { status: 409 })
     }
 
-    const code = generateVerificationCode()
-    const { error: insertError } = await supabase.from("email_change_requests").insert({
-      user_id: user.id,
-      new_email: normalizedEmail,
-      code,
-    })
-    if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 })
+    const result = await issueVerificationCode(user.id, "email", normalizedEmail)
+    if ("error" in result) return NextResponse.json({ error: result.error }, { status: 429 })
 
     const resend = getResendClient()
     await resend.emails.send({
       from: "MSU Joint <onboarding@resend.dev>",
       to: normalizedEmail,
       subject: "Confirm your new email address",
-      html: `<p>Your verification code is:</p><h2 style="letter-spacing:4px">${code}</h2><p>This code expires in 15 minutes. If you didn't request this, you can ignore this email.</p>`,
+      html: `<p>Your verification code is:</p><h2 style="letter-spacing:4px">${result.code}</h2><p>This code expires in 10 minutes. If you didn't request this, you can ignore this email.</p>`,
     })
 
     return NextResponse.json({ success: true })
