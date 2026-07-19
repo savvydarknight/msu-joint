@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { getResendClient } from "@/lib/resend"
+import { sendEmail } from "@/lib/email"
 import { issueVerificationCode } from "@/lib/otp"
 
 export async function POST(request: Request) {
@@ -39,9 +39,7 @@ export async function POST(request: Request) {
     const result = await issueVerificationCode(user.id, "email", normalizedEmail)
     if ("error" in result) return NextResponse.json({ error: result.error }, { status: 429 })
 
-    const resend = getResendClient()
-    await resend.emails.send({
-      from: "MSU Joint <onboarding@resend.dev>",
+    await sendEmail({
       to: normalizedEmail,
       subject: "Confirm your new email address",
       html: `<p>Your verification code is:</p><h2 style="letter-spacing:4px">${result.code}</h2><p>This code expires in 10 minutes. If you didn't request this, you can ignore this email.</p>`,
