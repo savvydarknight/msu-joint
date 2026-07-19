@@ -47,8 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: profile } = await supabase.from("profiles").select("*").eq("id", authUser.id).single()
 
     if (!profile || profile.role !== "buyer" || profile.is_banned) {
-      // Seller/admin accounts don't belong on the buyer site - keep account types separate.
-      // Banned accounts are signed out wherever they're currently logged in.
       await supabase.auth.signOut()
       setUser(null)
       setSession(null)
@@ -79,8 +77,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe()
   }, [])
 
-  // Heartbeat: keep last_seen_at fresh while signed in and the tab is
-  // active, so other participants can show "Online" / "Last seen Xm ago".
   useEffect(() => {
     if (!user) return
 
@@ -134,7 +130,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
       } catch {
-        // If the lockout check itself fails, don't block a legitimate login over it.
       }
 
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })

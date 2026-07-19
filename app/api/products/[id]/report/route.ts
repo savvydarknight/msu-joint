@@ -30,9 +30,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
 
-  // Route the report into the reporter's support conversation so an admin
-  // can follow up with them directly. This never surfaces in the reporter's
-  // own chat list until an admin actually replies (see listConversations).
   try {
     const admin = createAdminClient()
     const { data: product } = await admin.from("products").select("title").eq("id", id).single()
@@ -67,8 +64,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       })
     }
   } catch (err) {
-    // The report itself already succeeded; don't fail the request if the
-    // support-chat handoff has an issue.
     console.error("Failed to route report to support chat:", err)
   }
 

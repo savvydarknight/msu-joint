@@ -29,9 +29,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: authUpdateError.message }, { status: 500 })
     }
 
-    // profiles.email is kept in sync by a DB trigger on auth.users, but we
-    // still explicitly start the cooldown here since that trigger's sync
-    // path intentionally skips re-touching the lock.
     await admin.rpc("touch_profile_field_lock", { p_user_id: user.id, p_field_name: "email" })
 
     return NextResponse.json({ success: true, email: result.destination })

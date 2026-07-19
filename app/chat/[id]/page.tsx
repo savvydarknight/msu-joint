@@ -584,9 +584,6 @@ export default function ChatThreadPage() {
       const grew = viewport.height > lastHeight
       lastHeight = viewport.height
       setVvHeight(viewport.height)
-      // The page itself should never need to scroll (our container is
-      // fixed and sized to the viewport), but some mobile browsers leave
-      // it offset after the keyboard closes. Force it back.
       window.scrollTo(0, 0)
       if (!container || !grew) return
 
@@ -770,7 +767,6 @@ export default function ChatThreadPage() {
     }
 
     if (isInitialScrollRef.current) {
-      // Snap to bottom instantly on first load, after layout has settled.
       requestAnimationFrame(() => {
         requestAnimationFrame(scrollToBottom)
       })
@@ -778,9 +774,6 @@ export default function ChatThreadPage() {
       return
     }
 
-    // After the initial load, only auto-scroll if the user is already
-    // near the bottom. If they've scrolled up to read history, leave
-    // their scroll position alone.
     const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight
     if (distanceFromBottom < 150) {
       container.scrollTo({ top: container.scrollHeight, behavior: "smooth" })
@@ -980,7 +973,6 @@ export default function ChatThreadPage() {
       e.preventDefault()
       handleSend()
     }
-    // Plain Enter is left alone so it inserts a newline, like a normal textarea.
   }
 
   if (loading || !user || isLoading) {

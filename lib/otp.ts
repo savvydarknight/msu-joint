@@ -14,17 +14,9 @@ function hashCode(userId: string, channel: OtpChannel, code: string) {
 }
 
 export function generateCode(): string {
-  // crypto.randomInt is rejection-sampled, not modulo-biased.
   return crypto.randomInt(0, 1_000_000).toString().padStart(6, "0")
 }
 
-/**
- * Creates and stores a new OTP for the given user/channel/destination.
- * Enforces a per-channel resend cooldown and an hourly send cap so a
- * single user can't be used to spam an SMS/email budget. Returns the
- * plaintext code (for the caller to actually send) — never stored as
- * plaintext, only its hash.
- */
 export async function issueVerificationCode(
   userId: string,
   channel: OtpChannel,
@@ -77,12 +69,6 @@ export async function issueVerificationCode(
   return { code }
 }
 
-/**
- * Checks a submitted code against the most recent unconsumed code for
- * this user/channel. Wrong guesses increment an attempt counter and
- * exhausting it invalidates the code (must request a new one) — this
- * bounds brute-force attempts to MAX_ATTEMPTS per code, not per request.
- */
 export async function checkVerificationCode(
   userId: string,
   channel: OtpChannel,

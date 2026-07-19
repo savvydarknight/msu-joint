@@ -1,11 +1,5 @@
 const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
 
-/**
- * Sends a transactional email via Brevo. Requires BREVO_API_KEY and a
- * sender address that's been verified in the Brevo dashboard (Senders,
- * Domains & Dedicated IPs > Senders) — Brevo will reject sends from an
- * unverified "from" address.
- */
 export async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }): Promise<void> {
   const apiKey = process.env.BREVO_API_KEY
   if (!apiKey) throw new Error("Email is not configured (BREVO_API_KEY missing).")
