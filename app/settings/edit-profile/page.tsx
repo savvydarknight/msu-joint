@@ -206,12 +206,12 @@ export default function EditProfilePage() {
         whatsapp_locked: "Your WhatsApp number was changed recently and can't be updated yet.",
       }
       let message = lockMessages[updateError.message]
-      if (!message && updateError.code === "23505") {
-        if (updateError.message.includes("profiles_phone_unique")) {
+      if (!message) {
+        if (updateError.message.includes("phone_number_already_in_use") || updateError.message.includes("profiles_phone_unique")) {
           message = "That phone number is already registered to another account."
-        } else if (updateError.message.includes("profiles_whatsapp_unique")) {
+        } else if (updateError.message.includes("whatsapp_number_already_in_use") || updateError.message.includes("profiles_whatsapp_unique")) {
           message = "That WhatsApp number is already registered to another account."
-        } else {
+        } else if (updateError.code === "23505") {
           message = "That username is already taken."
         }
       }

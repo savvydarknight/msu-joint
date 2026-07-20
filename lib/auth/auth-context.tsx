@@ -181,7 +181,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       if (error) {
         let message = error.message
-        if (message.toLowerCase().includes("already registered")) {
+        if (!message || !message.trim() || message === "{}") {
+          message = "Registration failed. Please check your details and try again."
+        } else if (message.toLowerCase().includes("already registered")) {
           message = "An account with that email already exists."
         } else if (message.toLowerCase().includes("rate limit")) {
           message = "Too many attempts. Please wait a while before trying again."

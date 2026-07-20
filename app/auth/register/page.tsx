@@ -45,6 +45,11 @@ export default function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [isLoading, setIsLoading] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
+  const [isSendingCode, setIsSendingCode] = useState(false)
+  const [otpNotice, setOtpNotice] = useState("")
+  const [otpError, setOtpError] = useState("")
+  const [otpCode, setOtpCode] = useState("")
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false)
   const [redirected, setRedirected] = useState(false)
 
   // If already logged in, redirect home - but only once
@@ -59,6 +64,25 @@ export default function RegisterPage() {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
     setFieldErrors((prev) => ({ ...prev, [name]: validateField(name, value) || "" }))
+  }
+
+  const handleVerifyEmailCode = async () => {
+    setIsVerifyingOtp(true)
+    setOtpError("")
+    try {
+      const res = await fetch("/api/profile/verification/email/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: otpCode }),
+      })
+      const body = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(body?.error || "Failed to verify code")
+      window.location.href = "/"
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "Failed to verify code")
+    } finally {
+      setIsVerifyingOtp(false)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -98,10 +122,17 @@ export default function RegisterPage() {
       })
 
       if (result.success) {
-        if (result.needsEmailConfirmation) {
-          setIsSuccess(true)
-        } else {
-          window.location.href = "/"
+        setIsSuccess(true)
+        setIsSendingCode(true)
+        try {
+          const res = await fetch("/api/profile/verification/email/request", { method: "POST" })
+          const body = await res.json().catch(() => null)
+          if (!res.ok) throw new Error(body?.error || "Failed to send verification code")
+          setOtpNotice(`Code sent to ${body.email}.`)
+        } catch (err) {
+          setOtpError(err instanceof Error ? err.message : "Failed to send verification code")
+        } finally {
+          setIsSendingCode(false)
         }
       } else {
         setError(result.message || "Registration failed. Please try again.")
@@ -150,11 +181,34 @@ export default function RegisterPage() {
 
         {isSuccess ? (
           <CardContent className="space-y-4">
-            <Alert className="bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-300 dark:border-green-800">
-              <AlertDescription>
-                Check your email to confirm your account, then log in.
-              </AlertDescription>
-            </Alert>
+            {otpError && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{otpError}</AlertDescription>
+              </Alert>
+            )}
+            <p className="text-sm text-muted-foreground">
+              {isSendingCode
+                ? "Sending a verification code to your email..."
+                : otpNotice || "Enter the verification code we sent to your email."}
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="123456"
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                className="sm:w-40"
+              />
+              <Button
+                type="button"
+                onClick={handleVerifyEmailCode}
+                disabled={isVerifyingOtp || isSendingCode || otpCode.length !== 6}
+              >
+                {isVerifyingOtp ? "Verifying..." : "Verify"}
+              </Button>
+            </div>
             <div className="text-center">
               <Link href="/auth/login" className="text-primary hover:underline">
                 Go to login
