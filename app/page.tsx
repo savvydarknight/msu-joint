@@ -49,31 +49,15 @@ export default async function HomePage() {
     <div className="flex flex-col gap-12 py-8 md:py-10 transition-all duration-300">
       {/* Hero Section */}
       <section className="container">
-        <div className="grid gap-6 lg:grid-cols-2 lg:gap-12 items-center">
-          <div className="flex flex-col justify-center space-y-4">
-            <div className="space-y-2">
-              <p className="max-w-[600px] text-muted-foreground md:text-xl">
-                Buy and sell items directly. No middlemen, no fees.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2 min-[400px]:flex-row">
-              <Link href="/products">
-                <Button size="lg" className="transition-all duration-300 hover:scale-105">
-                  Browse Products
-                </Button>
-              </Link>
-            </div>
-          </div>
-          <div className="flex justify-center">
-            <div className="w-full max-w-[500px] h-[300px] md:h-[350px]">
-              {sliderProducts.length > 0 ? (
-                <ProductSlider products={sliderProducts as any} />
-              ) : (
-                <div className="flex h-full items-center justify-center text-muted-foreground">
-                  No products yet
-                </div>
-              )}
-            </div>
+        <div className="flex justify-center">
+          <div className="w-full max-w-[500px] h-[300px] md:h-[350px]">
+            {sliderProducts.length > 0 ? (
+              <ProductSlider products={sliderProducts as any} />
+            ) : (
+              <div className="flex h-full items-center justify-center text-muted-foreground">
+                No products yet
+              </div>
+            )}
           </div>
         </div>
       </section>
