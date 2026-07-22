@@ -1,0 +1,2 @@
+alter table public.conversation_archives drop constraint if exists conversation_archives_buyer_id_fkey;
+alter table public.conversation_archives drop constraint if exists conversation_archives_seller_id_fkey;
