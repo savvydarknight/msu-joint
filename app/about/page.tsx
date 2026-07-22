@@ -1,8 +1,12 @@
+"use client"
+
 import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
+import { useAuth } from "@/lib/auth/auth-context"
 
 export default function AboutPage() {
+  const { user } = useAuth()
   return (
     <div className="container py-12 px-6">
       <div className="max-w-4xl mx-auto space-y-12">
@@ -86,11 +90,13 @@ export default function AboutPage() {
                 Browse Products
               </Button>
             </Link>
-            <Link href="/login">
-              <Button variant="outline" size="lg" className="transition-all duration-300 hover:scale-105">
-                Join Now
-              </Button>
-            </Link>
+            {!user && (
+              <Link href="/auth/register">
+                <Button variant="outline" size="lg" className="transition-all duration-300 hover:scale-105">
+                  Join Now
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </div>

@@ -10,13 +10,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle, Check, Loader2, Upload, User as UserIcon, ArrowLeft } from "lucide-react"
+import { Loader2, Upload, User as UserIcon, ArrowLeft } from "lucide-react"
 import { useAuth } from "@/lib/auth/auth-context"
 import { createClient } from "@/lib/supabase/client"
 import { uploadAvatar } from "@/lib/supabase/avatar"
 import { ChangeEmailDialog } from "@/components/change-email-dialog"
 import { isValidKenyanPhone, normalizeKenyanPhone } from "@/lib/phone"
+import { toast } from "@/hooks/use-toast"
 
 export default function EditProfilePage() {
   const router = useRouter()
@@ -24,9 +24,7 @@ export default function EditProfilePage() {
   const supabase = createClient()
 
   const [isSaving, setIsSaving] = useState(false)
-  const [success, setSuccess] = useState(false)
-  const [error, setError] = useState("")
-  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+    const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -166,13 +164,11 @@ export default function EditProfilePage() {
     }
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) {
-      setError("Fix the highlighted fields before saving.")
+      toast({ title: "Error", description: "Fix the highlighted fields before saving.", variant: "destructive" })
       return
     }
 
     setIsSaving(true)
-    setError("")
-    setSuccess(false)
 
     let avatarUrl = formData.avatar_url
 
@@ -180,7 +176,11 @@ export default function EditProfilePage() {
       try {
         avatarUrl = await uploadAvatar(avatarFile)
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to upload avatar. Please try again.")
+        toast({
+          title: "Error",
+          description: err instanceof Error ? err.message : "Failed to upload avatar. Please try again.",
+          variant: "destructive",
+        })
         setIsSaving(false)
         return
       }
@@ -215,7 +215,7 @@ export default function EditProfilePage() {
           message = "That username is already taken."
         }
       }
-      setError(message || "Failed to update profile. Please try again.")
+      toast({ title: "Error", description: message || "Failed to update profile. Please try again.", variant: "destructive" })
       setIsSaving(false)
       return
     }
@@ -223,9 +223,8 @@ export default function EditProfilePage() {
     setAvatarFile(null)
     setAvatarPreview(null)
     await refreshProfile()
-    setSuccess(true)
+    toast({ title: "Profile updated successfully" })
     setIsSaving(false)
-    setTimeout(() => setSuccess(false), 3000)
   }
 
   if (loading || !user) {
@@ -243,19 +242,6 @@ export default function EditProfilePage() {
         Back
       </Button>
       <h1 className="text-3xl font-bold tracking-tight mb-6">Edit Profile</h1>
-
-      {success && (
-        <Alert className="mb-4 bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-300 dark:border-green-800">
-          <Check className="h-4 w-4" />
-          <AlertDescription>Profile updated successfully!</AlertDescription>
-        </Alert>
-      )}
-      {error && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
 
       <form onSubmit={handleSubmit}>
         <Card>

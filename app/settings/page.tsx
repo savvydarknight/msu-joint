@@ -11,9 +11,9 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { AlertCircle, Check, Loader2, User as UserIcon, Sun, Moon, Laptop } from "lucide-react"
+import { Loader2, User as UserIcon, Sun, Moon, Laptop } from "lucide-react"
+import { toast } from "@/hooks/use-toast"
 import { useAuth } from "@/lib/auth/auth-context"
 import { createClient } from "@/lib/supabase/client"
 
@@ -24,8 +24,6 @@ export default function SettingsPage() {
   const supabase = createClient()
 
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
-  const [securitySuccess, setSecuritySuccess] = useState(false)
-  const [securityError, setSecurityError] = useState("")
   const [securityData, setSecurityData] = useState({ newPassword: "", confirmPassword: "" })
 
   useEffect(() => {
@@ -43,15 +41,13 @@ export default function SettingsPage() {
 
   const handleSecuritySubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setSecurityError("")
-    setSecuritySuccess(false)
 
     if (securityData.newPassword !== securityData.confirmPassword) {
-      setSecurityError("New passwords do not match")
+      toast({ title: "Error", description: "New passwords do not match", variant: "destructive" })
       return
     }
     if (securityData.newPassword.length < 6) {
-      setSecurityError("New password must be at least 6 characters")
+      toast({ title: "Error", description: "New password must be at least 6 characters", variant: "destructive" })
       return
     }
 
@@ -59,15 +55,14 @@ export default function SettingsPage() {
     const { error: pwError } = await supabase.auth.updateUser({ password: securityData.newPassword })
 
     if (pwError) {
-      setSecurityError(pwError.message)
+      toast({ title: "Error", description: pwError.message, variant: "destructive" })
       setIsUpdatingPassword(false)
       return
     }
 
-    setSecuritySuccess(true)
+    toast({ title: "Password updated successfully" })
     setSecurityData({ newPassword: "", confirmPassword: "" })
     setIsUpdatingPassword(false)
-    setTimeout(() => setSecuritySuccess(false), 3000)
   }
 
   if (loading || !user) {
@@ -149,19 +144,6 @@ export default function SettingsPage() {
                 <CardDescription>Manage your account password</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {securitySuccess && (
-                  <Alert className="bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-300 dark:border-green-800">
-                    <Check className="h-4 w-4" />
-                    <AlertDescription>Password updated successfully!</AlertDescription>
-                  </Alert>
-                )}
-                {securityError && (
-                  <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{securityError}</AlertDescription>
-                  </Alert>
-                )}
-
                 <div className="space-y-2">
                   <Label htmlFor="newPassword">New Password</Label>
                   <Input
