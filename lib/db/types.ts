@@ -1,6 +1,7 @@
 export interface BuyerProfile {
   id: string
   email?: string
+  email_verified: boolean
   name: string
   username?: string
   phone?: string

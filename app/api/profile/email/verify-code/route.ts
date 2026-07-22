@@ -29,6 +29,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: authUpdateError.message }, { status: 500 })
     }
 
+    await admin.from("profiles").update({ email_verified: true }).eq("id", user.id)
     await admin.rpc("touch_profile_field_lock", { p_user_id: user.id, p_field_name: "email" })
 
     return NextResponse.json({ success: true, email: result.destination })

@@ -11,7 +11,8 @@ export async function POST() {
     } = await supabase.auth.getUser()
     if (!user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-    if (user.email_confirmed_at) {
+    const { data: profile } = await supabase.from("profiles").select("email_verified").eq("id", user.id).single()
+    if (profile?.email_verified) {
       return NextResponse.json({ error: "Your email is already verified." }, { status: 400 })
     }
 

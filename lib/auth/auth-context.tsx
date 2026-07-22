@@ -12,7 +12,7 @@ type AuthContextType = {
   session: Session | null
   loading: boolean
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>
-  register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; message?: string; requiresVerification?: boolean }>
+  register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; message?: string }>
   logout: () => Promise<void>
   refreshProfile: () => Promise<void>
 }
@@ -23,6 +23,7 @@ function toProfile(user: User, profile: Partial<BuyerProfile>): BuyerProfile {
   return {
     id: user.id,
     email: user.email ?? undefined,
+    email_verified: !!profile.email_verified,
     name: profile.name ?? user.email?.split("@")[0] ?? "Buyer",
     username: profile.username,
     phone: profile.phone,
@@ -191,20 +192,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { success: false, message }
       }
 
-      let session = signUpData.session
-
-      if (!session) {
-        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+      if (!signUpData.session) {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
           email: data.email,
           password: data.password,
         })
         if (signInError) {
           return { success: false, message: "Account created. Please log in to verify your email." }
         }
-        session = signInData.session
       }
 
-      return { success: true, requiresVerification: !session?.user?.email_confirmed_at }
+      return { success: true }
     } finally {
       setLoading(false)
     }

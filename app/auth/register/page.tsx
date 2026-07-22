@@ -171,12 +171,8 @@ export default function RegisterPage() {
       })
 
       if (result.success) {
-        if (result.requiresVerification) {
-          setIsSuccess(true)
-          await handleSendCode()
-        } else {
-          window.location.href = "/"
-        }
+        setIsSuccess(true)
+        await handleSendCode()
       } else {
         setError(result.message || "Registration failed. Please try again.")
       }
