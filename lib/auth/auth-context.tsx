@@ -190,6 +190,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         return { success: false, message }
       }
+
+      if (!signUpData.session) {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: data.email,
+          password: data.password,
+        })
+        if (signInError) {
+          return { success: false, message: "Account created. Please log in to verify your email." }
+        }
+      }
+
       return { success: true, needsEmailConfirmation: !signUpData.session }
     } finally {
       setLoading(false)

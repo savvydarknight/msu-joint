@@ -16,7 +16,11 @@ export async function POST() {
     }
 
     const result = await issueVerificationCode(user.id, "email", user.email)
-    if ("error" in result) return NextResponse.json({ error: result.error }, { status: 429 })
+    if ("error" in result)
+      return NextResponse.json(
+        { error: result.error, waitSeconds: result.waitSeconds, lockedOutSeconds: result.lockedOutSeconds },
+        { status: 429 }
+      )
 
     await sendEmail({
       to: user.email,

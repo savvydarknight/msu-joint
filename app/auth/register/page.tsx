@@ -51,6 +51,31 @@ export default function RegisterPage() {
   const [otpCode, setOtpCode] = useState("")
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false)
   const [redirected, setRedirected] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
+  const [isLockedOut, setIsLockedOut] = useState(false)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const id = setInterval(() => {
+      setCooldown((s) => {
+        if (s <= 1) {
+          setIsLockedOut(false)
+          return 0
+        }
+        return s - 1
+      })
+    }, 1000)
+    return () => clearInterval(id)
+  }, [cooldown])
+
+  function formatCooldown(seconds: number) {
+    if (seconds >= 60) {
+      const m = Math.floor(seconds / 60)
+      const s = seconds % 60
+      return s > 0 ? `${m}m ${s}s` : `${m}m`
+    }
+    return `${seconds}s`
+  }
 
   // If already logged in, redirect home - but only once
   useEffect(() => {
@@ -64,6 +89,30 @@ export default function RegisterPage() {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
     setFieldErrors((prev) => ({ ...prev, [name]: validateField(name, value) || "" }))
+  }
+
+  const handleSendCode = async () => {
+    setIsSendingCode(true)
+    setOtpError("")
+    try {
+      const res = await fetch("/api/profile/verification/email/request", { method: "POST" })
+      const body = await res.json().catch(() => null)
+      if (!res.ok) {
+        if (typeof body?.lockedOutSeconds === "number") {
+          setIsLockedOut(true)
+          setCooldown(body.lockedOutSeconds)
+        } else if (typeof body?.waitSeconds === "number") {
+          setCooldown(body.waitSeconds)
+        }
+        throw new Error(body?.error || "Failed to send verification code")
+      }
+      setOtpNotice(`Code sent to ${body.email}.`)
+      setCooldown(60)
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "Failed to send verification code")
+    } finally {
+      setIsSendingCode(false)
+    }
   }
 
   const handleVerifyEmailCode = async () => {
@@ -123,17 +172,7 @@ export default function RegisterPage() {
 
       if (result.success) {
         setIsSuccess(true)
-        setIsSendingCode(true)
-        try {
-          const res = await fetch("/api/profile/verification/email/request", { method: "POST" })
-          const body = await res.json().catch(() => null)
-          if (!res.ok) throw new Error(body?.error || "Failed to send verification code")
-          setOtpNotice(`Code sent to ${body.email}.`)
-        } catch (err) {
-          setOtpError(err instanceof Error ? err.message : "Failed to send verification code")
-        } finally {
-          setIsSendingCode(false)
-        }
+        await handleSendCode()
       } else {
         setError(result.message || "Registration failed. Please try again.")
       }
@@ -181,12 +220,6 @@ export default function RegisterPage() {
 
         {isSuccess ? (
           <CardContent className="space-y-4">
-            {otpError && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{otpError}</AlertDescription>
-              </Alert>
-            )}
             <p className="text-sm text-muted-foreground">
               {isSendingCode
                 ? "Sending a verification code to your email..."
@@ -208,6 +241,24 @@ export default function RegisterPage() {
               >
                 {isVerifyingOtp ? "Verifying..." : "Verify"}
               </Button>
+            </div>
+            {otpError && <p className="text-xs text-destructive">{otpError}</p>}
+            <div className="text-center text-sm">
+              {cooldown > 0 ? (
+                <span className="text-muted-foreground">
+                  {isLockedOut ? "Locked out. " : "Resend available in "}
+                  {formatCooldown(cooldown)}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSendCode}
+                  disabled={isSendingCode}
+                  className="text-primary hover:underline disabled:opacity-50"
+                >
+                  Resend code
+                </button>
+              )}
             </div>
             <div className="text-center">
               <Link href="/auth/login" className="text-primary hover:underline">

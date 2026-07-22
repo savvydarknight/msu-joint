@@ -4,7 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 const CODE_TTL_MINUTES = 10
 const MAX_ATTEMPTS = 5
 const RESEND_COOLDOWN_SECONDS = 60
-const MAX_SENDS_PER_HOUR = 5
+const LOCKOUT_WINDOW_MINUTES = 30
+const MAX_SENDS_PER_WINDOW = 4
 
 export type OtpChannel = "phone" | "email"
 
@@ -21,19 +22,19 @@ export async function issueVerificationCode(
   userId: string,
   channel: OtpChannel,
   destination: string
-): Promise<{ code: string } | { error: string }> {
+): Promise<{ code: string } | { error: string; waitSeconds?: number; lockedOutSeconds?: number }> {
   const admin = createAdminClient()
 
-  const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+  const windowStart = new Date(Date.now() - LOCKOUT_WINDOW_MINUTES * 60 * 1000).toISOString()
   const { count } = await admin
     .from("verification_codes")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("channel", channel)
-    .gte("created_at", hourAgo)
+    .gte("created_at", windowStart)
 
-  if ((count ?? 0) >= MAX_SENDS_PER_HOUR) {
-    return { error: "Too many attempts. Please wait a while before requesting another code." }
+  if ((count ?? 0) >= MAX_SENDS_PER_WINDOW) {
+    return { error: `Too many attempts. Please try again in ${LOCKOUT_WINDOW_MINUTES} minutes.`, lockedOutSeconds: LOCKOUT_WINDOW_MINUTES * 60 }
   }
 
   const { data: last } = await admin
@@ -49,7 +50,7 @@ export async function issueVerificationCode(
     const elapsedMs = Date.now() - new Date(last.created_at).getTime()
     if (elapsedMs < RESEND_COOLDOWN_SECONDS * 1000) {
       const waitSeconds = Math.ceil((RESEND_COOLDOWN_SECONDS * 1000 - elapsedMs) / 1000)
-      return { error: `Please wait ${waitSeconds}s before requesting another code.` }
+      return { error: `Please wait ${waitSeconds}s before requesting another code.`, waitSeconds }
     }
   }
 
