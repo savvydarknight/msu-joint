@@ -26,4 +26,7 @@ export async function sendEmail({ to, subject, html }: { to: string; subject: st
     const body = await res.json().catch(() => null)
     throw new Error(body?.message || `Brevo request failed (${res.status}).`)
   }
+
+  const body = await res.json().catch(() => null)
+  console.log(`Brevo accepted email to ${to}, messageId: ${body?.messageId}`)
 }
