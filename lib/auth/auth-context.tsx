@@ -12,7 +12,7 @@ type AuthContextType = {
   session: Session | null
   loading: boolean
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>
-  register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; message?: string; needsEmailConfirmation?: boolean }>
+  register: (data: { name: string; email: string; password: string }) => Promise<{ success: boolean; message?: string; requiresVerification?: boolean }>
   logout: () => Promise<void>
   refreshProfile: () => Promise<void>
 }
@@ -191,17 +191,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { success: false, message }
       }
 
-      if (!signUpData.session) {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
+      let session = signUpData.session
+
+      if (!session) {
+        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
           email: data.email,
           password: data.password,
         })
         if (signInError) {
           return { success: false, message: "Account created. Please log in to verify your email." }
         }
+        session = signInData.session
       }
 
-      return { success: true, needsEmailConfirmation: !signUpData.session }
+      return { success: true, requiresVerification: !session?.user?.email_confirmed_at }
     } finally {
       setLoading(false)
     }

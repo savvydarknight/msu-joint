@@ -171,8 +171,12 @@ export default function RegisterPage() {
       })
 
       if (result.success) {
-        setIsSuccess(true)
-        await handleSendCode()
+        if (result.requiresVerification) {
+          setIsSuccess(true)
+          await handleSendCode()
+        } else {
+          window.location.href = "/"
+        }
       } else {
         setError(result.message || "Registration failed. Please try again.")
       }
