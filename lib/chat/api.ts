@@ -282,7 +282,16 @@ export function subscribeToUserConversations(userId: string, onChange: () => voi
   const supabase = createClient()
   const channel = supabase
     .channel(`conversations:${userId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => onChange())
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "conversations", filter: `buyer_id=eq.${userId}` },
+      () => onChange()
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "conversations", filter: `seller_id=eq.${userId}` },
+      () => onChange()
+    )
     .subscribe()
 
   return () => {
