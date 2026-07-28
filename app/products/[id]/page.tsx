@@ -36,6 +36,7 @@ export default function ProductPage() {
 
   const [product, setProduct] = useState<ViewProduct | null>(null)
   const [relatedProducts, setRelatedProducts] = useState<ViewProduct[]>([])
+  const [moreFromSeller, setMoreFromSeller] = useState<ViewProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [missing, setMissing] = useState(false)
 
@@ -53,10 +54,16 @@ export default function ProductPage() {
         setProduct(vp)
         setLoading(false)
 
-        fetch(`/api/products/${params.id}/related?category=${row.category}&limit=4`)
+        fetch(`/api/products/${params.id}/related?category=${row.category}&sellerId=${row.seller_id}&limit=8`)
           .then((r) => r.json())
           .then((rows: ProductRow[]) => {
             if (active) setRelatedProducts(rows.map((r) => toViewProduct(r)))
+          })
+
+        fetch(`/api/products/${params.id}/more-from-seller?sellerId=${row.seller_id}&limit=8`)
+          .then((r) => r.json())
+          .then((rows: ProductRow[]) => {
+            if (active) setMoreFromSeller(rows.map((r) => toViewProduct(r)))
           })
       })
       .catch(() => active && setMissing(true))
@@ -310,7 +317,7 @@ export default function ProductPage() {
         <div className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Similar Products</h2>
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {relatedProducts.map((relatedProduct) => (
+            {relatedProducts.slice(0, 8).map((relatedProduct) => (
               <Link key={relatedProduct.id} href={`/products/${relatedProduct.id}`}>
                 <Card className="h-full overflow-hidden product-card">
                   <div className="aspect-square relative overflow-hidden">
@@ -321,6 +328,34 @@ export default function ProductPage() {
                       <h3 className="font-semibold line-clamp-1">{relatedProduct.title}</h3>
                       <p className="text-lg font-bold text-primary">{relatedProduct.price}</p>
                       <p className="text-sm text-muted-foreground">Seller: {relatedProduct.seller.name}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-6 text-center">
+            <Link href={`/products/category/${product.category}`}>
+              <Button variant="outline">See all similar products</Button>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {moreFromSeller.length > 0 && (
+        <div className="mt-12">
+          <h2 className="text-2xl font-bold mb-6">More from {sellerName}</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {moreFromSeller.slice(0, 8).map((sellerProduct) => (
+              <Link key={sellerProduct.id} href={`/products/${sellerProduct.id}`}>
+                <Card className="h-full overflow-hidden product-card">
+                  <div className="aspect-square relative overflow-hidden">
+                    <Image src={sellerProduct.image} alt={sellerProduct.title} fill className="object-cover product-image" />
+                  </div>
+                  <CardContent className="p-4">
+                    <div className="flex flex-col gap-1">
+                      <h3 className="font-semibold line-clamp-1">{sellerProduct.title}</h3>
+                      <p className="text-lg font-bold text-primary">{sellerProduct.price}</p>
                     </div>
                   </CardContent>
                 </Card>
