@@ -143,7 +143,7 @@ export default function Header() {
                     </Avatar>
                   )}
                   {hasUnread && (
-                    <span className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-background" />
+                    <span className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full bg-blue-500 ring-2 ring-background" />
                   )}
                   <span className="sr-only">Account</span>
                 </Button>
@@ -158,7 +158,7 @@ export default function Header() {
                 <DropdownMenuItem onClick={() => router.push("/chats")} className="relative">
                   <MessageSquare className="mr-2 h-4 w-4" />
                   <span>Chats</span>
-                  {hasUnread && <span className="absolute right-2 h-2 w-2 rounded-full bg-red-500" />}
+                  {hasUnread && <span className="absolute right-2 h-2 w-2 rounded-full bg-blue-500" />}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setLogoutConfirmOpen(true)}>
