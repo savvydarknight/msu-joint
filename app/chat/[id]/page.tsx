@@ -373,6 +373,11 @@ function PdfFrame({ url, name }: { url: string; name?: string | null }) {
 
 function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: () => void }) {
   const [downloading, setDownloading] = useState(false)
+  const [mediaLoaded, setMediaLoaded] = useState(false)
+
+  useEffect(() => {
+    setMediaLoaded(false)
+  }, [item?.url])
 
   const handleDownload = async () => {
     if (!item || downloading) return
@@ -392,7 +397,7 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
             ? ({ "--tw-transform-origin": `${item.originX}px ${item.originY}px`, transformOrigin: `${item.originX}px ${item.originY}px` } as React.CSSProperties)
             : undefined
         }
-        className="!max-w-none !w-screen !h-[100dvh] sm:!h-[90vh] sm:!max-w-4xl !border-none !bg-background !p-0 !gap-0 !grid-cols-1 !grid-rows-[auto_1fr] !translate-x-0 !translate-y-0 !left-0 !top-0 !zoom-in-50 !slide-in-from-left-0 !slide-in-from-top-0 [&>button]:hidden"
+        className="!max-w-none !w-screen !h-[100dvh] sm:!h-[90vh] sm:!max-w-4xl !border-none !bg-background !p-0 !gap-0 !grid-cols-1 !grid-rows-[auto_1fr] !translate-x-0 !translate-y-0 !left-0 !top-0 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-90 data-[state=closed]:zoom-out-90 duration-200 [&>button]:hidden"
       >
         {item && (
           <>
@@ -423,12 +428,20 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
               </div>
             </div>
 
-            <div className="min-h-0 flex items-center justify-center overflow-hidden bg-muted/30">
+            <div className="min-h-0 flex items-center justify-center overflow-hidden bg-muted/30 relative">
+              {!mediaLoaded && (item.type === "image" || item.type === "video") && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              )}
               {item.type === "image" && (
                 <img
                   src={item.url}
                   alt={item.name || "Image"}
-                  className="max-h-full max-w-full w-auto h-auto object-contain"
+                  className={`max-h-full max-w-full w-auto h-auto object-contain transition-opacity duration-300 ${
+                    mediaLoaded ? "opacity-100" : "opacity-0"
+                  }`}
+                  onLoad={() => setMediaLoaded(true)}
                 />
               )}
               {item.type === "video" && (
@@ -437,7 +450,10 @@ function MediaLightbox({ item, onClose }: { item: LightboxItem | null; onClose: 
                   controls
                   autoPlay
                   playsInline
-                  className="max-h-full max-w-full w-auto h-auto"
+                  className={`max-h-full max-w-full w-auto h-auto transition-opacity duration-300 ${
+                    mediaLoaded ? "opacity-100" : "opacity-0"
+                  }`}
+                  onLoadedData={() => setMediaLoaded(true)}
                 />
               )}
               {item.type === "pdf" && <PdfFrame url={item.url} name={item.name} />}
