@@ -21,25 +21,35 @@ const categoryIcons: Record<string, React.ReactNode> = {
 export default async function HomePage() {
   const supabase = await createClient()
 
-  const [{ data: categoriesData }, { data: productsData }, { data: featuredData }] = await Promise.all([
-    supabase.from("categories").select("*").order("sort_order", { ascending: true, nullsFirst: false }),
-    supabase
-      .from("products")
-      .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")
-      .eq("status", "active")
-      .neq("category", "gas")
-      .order("created_at", { ascending: false })
-      .limit(16),
-    supabase
-      .from("products")
-      .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")
-      .eq("status", "active")
-      .eq("is_featured", true)
-      .order("featured_order", { ascending: true, nullsFirst: false })
-      .limit(8),
-  ])
+  const { data: categoriesData } = await supabase
+    .from("categories")
+    .select("*")
+    .order("sort_order", { ascending: true, nullsFirst: false })
 
-  const categories: CategoryRow[] = (categoriesData ?? []).filter((c) => c.slug !== "gas")
+  const hiddenSlugs = (categoriesData ?? []).filter((c) => c.hidden).map((c) => c.slug)
+
+  let recentQuery = supabase
+    .from("products")
+    .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")
+    .eq("status", "active")
+    .eq("hidden", false)
+    .order("created_at", { ascending: false })
+    .limit(16)
+  if (hiddenSlugs.length > 0) recentQuery = recentQuery.not("category", "in", `(${hiddenSlugs.join(",")})`)
+
+  let featuredQuery = supabase
+    .from("products")
+    .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")
+    .eq("status", "active")
+    .eq("is_featured", true)
+    .eq("hidden", false)
+    .order("featured_order", { ascending: true, nullsFirst: false })
+    .limit(8)
+  if (hiddenSlugs.length > 0) featuredQuery = featuredQuery.not("category", "in", `(${hiddenSlugs.join(",")})`)
+
+  const [{ data: productsData }, { data: featuredData }] = await Promise.all([recentQuery, featuredQuery])
+
+  const categories: CategoryRow[] = (categoriesData ?? []).filter((c) => !c.hidden)
   const products = ((productsData ?? []) as ProductRow[]).map((p) => toViewProduct(p, categories))
   const featuredRows = ((featuredData ?? []) as ProductRow[]).map((p) => toViewProduct(p, categories))
   const sliderProducts = featuredRows.length > 0 ? featuredRows : products.slice(0, 8)

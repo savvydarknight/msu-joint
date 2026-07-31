@@ -33,6 +33,7 @@ export interface ProductRow {
   price_amount: number
   price_label: string
   category: string
+  subcategory?: string
   condition?: string
   location?: string
   status: "active" | "sold" | "inactive"
@@ -46,6 +47,7 @@ export interface ProductRow {
   updated_at: string
   is_featured?: boolean
   featured_order?: number | null
+  hidden?: boolean
   seller?: SellerInfo
 }
 
@@ -54,6 +56,15 @@ export interface CategoryRow {
   name: string
   slug: string
   icon?: string
+  hidden?: boolean
+}
+
+export interface SubcategoryRow {
+  id: string
+  category_slug: string
+  name: string
+  slug: string
+  sort_order?: number
 }
 
 export interface LocationRow {

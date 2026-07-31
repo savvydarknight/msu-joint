@@ -14,13 +14,20 @@ export async function GET(request: Request) {
 
   const supabase = await createClient()
 
+  const isFiltered = !!(category && category !== "all") || !!search
+
   let query = supabase
     .from("products")
     .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)", { count: "exact" })
     .eq("status", "active")
 
   if (category && category !== "all") query = query.eq("category", category)
-  query = query.neq("category", "gas")
+  if (!isFiltered) {
+    query = query.eq("hidden", false)
+    const { data: hiddenCats } = await supabase.from("categories").select("slug").eq("hidden", true)
+    const hiddenSlugs = (hiddenCats ?? []).map((c) => c.slug)
+    if (hiddenSlugs.length > 0) query = query.not("category", "in", `(${hiddenSlugs.join(",")})`)
+  }
   if (location && location !== "all") query = query.eq("location", location)
   if (search) query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`)
   if (minPrice) query = query.gte("price_amount", Number(minPrice))

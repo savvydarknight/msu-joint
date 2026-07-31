@@ -14,6 +14,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     .from("products")
     .select("*, seller:seller_id(id, name, username, avatar_url)")
     .eq("status", "active")
+    .eq("hidden", false)
     .eq("seller_id", sellerId)
     .neq("id", id)
     .order("created_at", { ascending: false })

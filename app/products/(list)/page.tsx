@@ -58,7 +58,7 @@ export default function ProductsPage() {
   const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
-    fetch("/api/categories").then((r) => r.json()).then((cats: CategoryRow[]) => setCategories(cats.filter((c) => c.slug !== "gas"))).catch(() => {})
+    fetch("/api/categories").then((r) => r.json()).then((cats: CategoryRow[]) => setCategories(cats.filter((c) => !c.hidden))).catch(() => {})
     fetch("/api/locations").then((r) => r.json()).then(setLocations).catch(() => {})
   }, [])
 
