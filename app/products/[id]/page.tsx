@@ -316,9 +316,13 @@ export default function ProductPage() {
       {relatedProducts.length > 0 && (
         <div className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Similar Products</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="flex overflow-x-auto gap-4 pb-2 snap-x snap-mandatory scroll-px-4 -mx-4 px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {relatedProducts.slice(0, 8).map((relatedProduct) => (
-              <Link key={relatedProduct.id} href={`/products/${relatedProduct.id}`}>
+              <Link
+                key={relatedProduct.id}
+                href={`/products/${relatedProduct.id}`}
+                className="shrink-0 w-[42vw] sm:w-48 md:w-56 snap-start"
+              >
                 <Card className="h-full overflow-hidden product-card">
                   <div className="aspect-square relative overflow-hidden">
                     <Image src={relatedProduct.image} alt={relatedProduct.title} fill className="object-cover product-image" />
@@ -345,9 +349,13 @@ export default function ProductPage() {
       {moreFromSeller.length > 0 && (
         <div className="mt-12">
           <h2 className="text-2xl font-bold mb-6">More from {sellerName}</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="flex overflow-x-auto gap-4 pb-2 snap-x snap-mandatory scroll-px-4 -mx-4 px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {moreFromSeller.slice(0, 8).map((sellerProduct) => (
-              <Link key={sellerProduct.id} href={`/products/${sellerProduct.id}`}>
+              <Link
+                key={sellerProduct.id}
+                href={`/products/${sellerProduct.id}`}
+                className="shrink-0 w-[42vw] sm:w-48 md:w-56 snap-start"
+              >
                 <Card className="h-full overflow-hidden product-card">
                   <div className="aspect-square relative overflow-hidden">
                     <Image src={sellerProduct.image} alt={sellerProduct.title} fill className="object-cover product-image" />
