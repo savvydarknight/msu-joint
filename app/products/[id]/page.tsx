@@ -228,6 +228,7 @@ export default function ProductPage() {
                 {product.categoryName}
               </Badge>
             </Link>
+            {product.subcategory && <Badge variant="outline">{product.subcategory}</Badge>}
             {product.condition && <Badge variant="outline">{product.condition}</Badge>}
             {product.categoryFields.map((f) => (
               <Badge key={f.key} variant="outline">

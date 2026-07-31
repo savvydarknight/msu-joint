@@ -12,6 +12,7 @@ export interface ViewProduct {
   seller: { id: string; name: string; phone?: string; whatsapp?: string; avatar_url?: string; joinedAt?: Date; bio?: string }
   category: string // slug
   categoryName: string
+  subcategory?: string
   condition?: string
   categoryFields: { key: string; label: string; value: string }[]
   location: string
@@ -40,6 +41,12 @@ export function toViewProduct(row: ProductRow, categories: CategoryRow[] = []): 
     },
     category: row.category,
     categoryName,
+    subcategory: row.subcategory
+      ? row.subcategory
+          .split("-")
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(" ")
+      : undefined,
     condition: row.condition,
     categoryFields: getCategoryFieldDefs(row.category)
       .filter((f) => row.category_fields?.[f.key])
