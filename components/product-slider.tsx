@@ -45,12 +45,12 @@ export default function ProductSlider({ products, title }: ProductSliderProps) {
     <div className="product-slider relative w-full h-full rounded-lg">
       {title && <h2 className="text-2xl font-bold mb-4">{title}</h2>}
 
-      <div className="overflow-hidden rounded-lg" ref={emblaRef}>
-        <div className="flex">
+      <div className="overflow-hidden rounded-lg h-full" ref={emblaRef}>
+        <div className="flex h-full">
           {products.map((product, index) => (
-            <div key={product.id} className="relative min-w-0 flex-[0_0_100%]">
+            <div key={product.id} className="relative min-w-0 flex-[0_0_100%] h-full">
               <Link href={`/products/${product.id}`} className="block w-full h-full">
-                <div className="relative w-full aspect-[4/3] md:aspect-[16/9]">
+                <div className="relative w-full h-full">
                   <Image
                     src={typeof product.image === "string" ? product.image : "/placeholder.svg"}
                     alt={product.title || "Product"}
