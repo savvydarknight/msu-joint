@@ -37,15 +37,13 @@ export default async function HomePage() {
     .limit(16)
   if (hiddenSlugs.length > 0) recentQuery = recentQuery.not("category", "in", `(${hiddenSlugs.join(",")})`)
 
-  let featuredQuery = supabase
+  const featuredQuery = supabase
     .from("products")
     .select("*, seller:seller_id(id, name, username, avatar_url, whatsapp, phone)")
     .eq("status", "active")
     .eq("is_featured", true)
-    .eq("hidden", false)
     .order("featured_order", { ascending: true, nullsFirst: false })
     .limit(8)
-  if (hiddenSlugs.length > 0) featuredQuery = featuredQuery.not("category", "in", `(${hiddenSlugs.join(",")})`)
 
   const [{ data: productsData }, { data: featuredData }] = await Promise.all([recentQuery, featuredQuery])
 

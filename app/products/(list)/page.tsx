@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -62,6 +62,15 @@ export default function ProductsPage() {
     fetch("/api/locations").then((r) => r.json()).then(setLocations).catch(() => {})
   }, [])
 
+  const syncingFromUrl = useRef(false)
+
+  useEffect(() => {
+    syncingFromUrl.current = true
+    setSearchTerm(searchParams.get("search") || "")
+    setCategory(searchParams.get("category") || "all")
+    setCurrentPage(Number.parseInt(searchParams.get("page") || "1", 10))
+  }, [searchParams])
+
   const fetchProducts = useCallback(async () => {
     setLoading(true)
     setLoadError(false)
@@ -94,10 +103,15 @@ export default function ProductsPage() {
   }, [fetchProducts])
 
   useEffect(() => {
+    if (syncingFromUrl.current) return
     setCurrentPage(1)
   }, [searchTerm, category, location, sortBy, priceRange])
 
   useEffect(() => {
+    if (syncingFromUrl.current) {
+      syncingFromUrl.current = false
+      return
+    }
     const params = new URLSearchParams()
     if (searchTerm) params.set("search", searchTerm)
     if (category !== "all") params.set("category", category)
