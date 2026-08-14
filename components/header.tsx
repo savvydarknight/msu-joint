@@ -56,7 +56,24 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-all duration-300">
       <div className="container relative flex h-16 items-center justify-between px-6 sm:px-6">
-        <div className="flex items-center gap-2 md:gap-6">
+        {isSearchOpen && (
+          <form onSubmit={handleSearch} className="flex sm:hidden items-center gap-2 w-full">
+            <Input
+              type="search"
+              placeholder="Search products..."
+              className="flex-1"
+              autoFocus
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            <Button type="button" variant="ghost" size="icon" onClick={() => setIsSearchOpen(false)}>
+              <X className="h-5 w-5" />
+              <span className="sr-only">Close search</span>
+            </Button>
+          </form>
+        )}
+
+        <div className={isSearchOpen ? "hidden sm:flex items-center gap-2 md:gap-6" : "flex items-center gap-2 md:gap-6"}>
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
@@ -86,11 +103,18 @@ export default function Header() {
           </Sheet>
         </div>
 
-        <Link href="/" className="absolute left-1/2 -translate-x-1/2 font-bold text-xl">
+        <Link
+          href="/"
+          className={
+            isSearchOpen
+              ? "hidden sm:block absolute left-1/2 -translate-x-1/2 font-bold text-xl"
+              : "absolute left-1/2 -translate-x-1/2 font-bold text-xl"
+          }
+        >
           MSU Joint
         </Link>
 
-        <div className="flex items-center gap-2 relative z-10">
+        <div className={isSearchOpen ? "hidden sm:flex items-center gap-2 relative z-10" : "flex items-center gap-2 relative z-10"}>
           <form onSubmit={handleSearch} className="hidden sm:flex items-center">
             {isSearchOpen ? (
               <div className="flex items-center">
@@ -177,35 +201,6 @@ export default function Header() {
           )}
         </div>
       </div>
-
-      {isSearchOpen && (
-        <div
-          className="sm:hidden fixed inset-0 top-16 z-40 bg-black/60"
-          onClick={() => setIsSearchOpen(false)}
-        >
-          <form
-            onSubmit={handleSearch}
-            onClick={(e) => e.stopPropagation()}
-            className="border-b bg-background px-6 py-2 flex items-center gap-2 shadow-md"
-          >
-            <Input
-              type="search"
-              placeholder="Search products..."
-              className="flex-1"
-              autoFocus
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onBlur={() => {
-                if (!searchTerm) setIsSearchOpen(false)
-              }}
-            />
-            <Button type="button" variant="ghost" size="icon" onClick={() => setIsSearchOpen(false)}>
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close search</span>
-            </Button>
-          </form>
-        </div>
-      )}
 
       <AlertDialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
         <AlertDialogContent>
