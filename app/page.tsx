@@ -55,39 +55,38 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-12 py-8 md:py-10 transition-all duration-300">
-      {/* Hero Section */}
+      {/* Hero + Categories */}
       <section className="container">
-        <div className="flex justify-center">
-          <div className="w-full max-w-[500px] h-[300px] md:h-[350px]">
-            {sliderProducts.length > 0 ? (
-              <ProductSlider products={sliderProducts as any} />
-            ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                No products yet
-              </div>
-            )}
+        <div className="flex flex-col lg:flex-row lg:items-stretch gap-8">
+          <div className="flex justify-center lg:order-2 lg:w-1/2">
+            <div className="w-full max-w-[500px] lg:max-w-none h-[300px] md:h-[350px] lg:h-auto lg:self-stretch">
+              {sliderProducts.length > 0 ? (
+                <ProductSlider products={sliderProducts as any} />
+              ) : (
+                <div className="flex h-full items-center justify-center text-muted-foreground">
+                  No products yet
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </section>
 
-      {/* Categories Section */}
-      <section className="container">
-        <div className="flex flex-col gap-4">
-          <div className="space-y-2">
-            <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Categories</h2>
-            <p className="text-muted-foreground">Browse products by category</p>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
-            {categories.map((category) => (
-              <Link key={category.slug} href={`/products/category/${category.slug}`}>
-                <Card className="h-full category-card">
-                  <CardContent className="flex flex-col items-center justify-center p-6 text-center">
-                    {categoryIcons[category.name] ?? <ShoppingBag className="h-6 w-6" />}
-                    <h3 className="mt-3 font-medium">{category.name}</h3>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
+          <div className="flex flex-col gap-4 lg:order-1 lg:w-1/2">
+            <div className="space-y-2">
+              <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Categories</h2>
+              <p className="text-muted-foreground">Browse products by category</p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-4 flex-1">
+              {categories.map((category) => (
+                <Link key={category.slug} href={`/products/category/${category.slug}`}>
+                  <Card className="h-full category-card">
+                    <CardContent className="flex flex-col items-center justify-center p-6 text-center h-full">
+                      {categoryIcons[category.name] ?? <ShoppingBag className="h-6 w-6" />}
+                      <h3 className="mt-3 font-medium">{category.name}</h3>
+                    </CardContent>
+                  </Card>
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </section>
