@@ -307,6 +307,35 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
             <Maximize className="h-4 w-4" />
           </Button>
         </div>
+
+        {hasMultiple && (
+          <>
+            <Button
+              variant="secondary"
+              size="icon"
+              className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 hover:bg-white opacity-0 group-hover:opacity-100 transition-opacity"
+              onClick={(e) => {
+                e.stopPropagation()
+                handlePrevious()
+              }}
+            >
+              <ChevronLeft className="h-5 w-5" />
+              <span className="sr-only">Previous image</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="icon"
+              className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 hover:bg-white opacity-0 group-hover:opacity-100 transition-opacity"
+              onClick={(e) => {
+                e.stopPropagation()
+                handleNext()
+              }}
+            >
+              <ChevronRight className="h-5 w-5" />
+              <span className="sr-only">Next image</span>
+            </Button>
+          </>
+        )}
       </div>
 
       {hasMultiple && (
@@ -334,7 +363,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
 
       <Dialog open={isFullscreen} onOpenChange={setIsFullscreen}>
         <DialogContent
-          className="max-w-screen-lg w-screen h-screen max-h-screen p-0 border-none bg-background/95 backdrop-blur-sm"
+          className="max-w-screen-lg w-screen h-screen max-h-screen p-0 border-none bg-background backdrop-blur-sm [&>button]:hidden"
           onClick={() => setIsFullscreen(false)}
         >
           <div className="relative w-full h-full flex flex-col items-center justify-center">

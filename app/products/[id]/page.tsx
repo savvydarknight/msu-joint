@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, Calendar, Share2, Flag, Phone, MessageCircle, MessageSquare, Loader2 } from "lucide-react"
 import ProductImageGallery from "@/components/product-image-gallery"
+import HorizontalScrollRow from "@/components/horizontal-scroll-row"
 import { ProductDetailSkeleton } from "@/components/product-detail-skeleton"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { useState, useEffect } from "react"
@@ -317,7 +318,7 @@ export default function ProductPage() {
       {relatedProducts.length > 0 && (
         <div className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Similar Products</h2>
-          <div className="flex overflow-x-auto gap-4 pb-2 snap-x snap-mandatory scroll-px-4 -mx-4 px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <HorizontalScrollRow>
             {relatedProducts.slice(0, 8).map((relatedProduct) => (
               <Link
                 key={relatedProduct.id}
@@ -338,7 +339,7 @@ export default function ProductPage() {
                 </Card>
               </Link>
             ))}
-          </div>
+          </HorizontalScrollRow>
           <div className="mt-6 text-center">
             <Link href={`/products/category/${product.category}`}>
               <Button variant="outline">See all similar products</Button>
@@ -350,7 +351,7 @@ export default function ProductPage() {
       {moreFromSeller.length > 0 && (
         <div className="mt-12">
           <h2 className="text-2xl font-bold mb-6">More from {sellerName}</h2>
-          <div className="flex overflow-x-auto gap-4 pb-2 snap-x snap-mandatory scroll-px-4 -mx-4 px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <HorizontalScrollRow>
             {moreFromSeller.slice(0, 8).map((sellerProduct) => (
               <Link
                 key={sellerProduct.id}
@@ -370,7 +371,7 @@ export default function ProductPage() {
                 </Card>
               </Link>
             ))}
-          </div>
+          </HorizontalScrollRow>
         </div>
       )}
 
