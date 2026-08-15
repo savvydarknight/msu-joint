@@ -33,6 +33,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
   const [loadedThumbs, setLoadedThumbs] = useState<Set<number>>(new Set())
 
   const imageRef = useRef<HTMLDivElement>(null)
+  const fullscreenTrackRef = useRef<HTMLDivElement>(null)
   const trackWidthRef = useRef(0)
   const commitLockRef = useRef(false)
 
@@ -57,10 +58,13 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
   }
 
   const commitSlide = (direction: 1 | -1) => {
+    const activeEl = isFullscreen ? fullscreenTrackRef.current : imageRef.current
+    const width = activeEl?.getBoundingClientRect().width || trackWidthRef.current || window.innerWidth
+    trackWidthRef.current = width
     commitLockRef.current = false
     setSlideDirection(direction)
     setIsSliding(true)
-    setDragX(direction === 1 ? -(trackWidthRef.current || window.innerWidth) : trackWidthRef.current || window.innerWidth)
+    setDragX(direction === 1 ? -width : width)
     setTimeout(() => handleSlideTransitionEnd(), 350)
   }
 
@@ -283,7 +287,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
             <Button
               variant="secondary"
               size="icon"
-              className="absolute top-4 right-4 rounded-full bg-white/80 hover:bg-white z-10"
+              className="absolute top-4 right-4 rounded-full bg-white/80 hover:bg-white text-gray-900 z-10"
               onClick={(e) => {
                 e.stopPropagation()
                 setIsZoomed(false)
@@ -298,7 +302,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
           <Button
             variant="secondary"
             size="icon"
-            className="rounded-full bg-white/80 hover:bg-white"
+            className="rounded-full bg-white/80 hover:bg-white text-gray-900"
             onClick={(e) => {
               e.stopPropagation()
               handleFullscreenToggle()
@@ -313,7 +317,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
             <Button
               variant="secondary"
               size="icon"
-              className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 hover:bg-white opacity-0 group-hover:opacity-100 transition-opacity"
+              className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 hover:bg-white text-gray-900 opacity-0 group-hover:opacity-100 transition-opacity"
               onClick={(e) => {
                 e.stopPropagation()
                 handlePrevious()
@@ -325,7 +329,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
             <Button
               variant="secondary"
               size="icon"
-              className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 hover:bg-white opacity-0 group-hover:opacity-100 transition-opacity"
+              className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 hover:bg-white text-gray-900 opacity-0 group-hover:opacity-100 transition-opacity"
               onClick={(e) => {
                 e.stopPropagation()
                 handleNext()
@@ -383,7 +387,7 @@ export default function ProductImageGallery({ images, title }: ProductImageGalle
               className="relative w-full h-full flex items-center justify-center"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-full h-full relative overflow-hidden" {...swipeHandlers}>
+              <div ref={fullscreenTrackRef} className="w-full h-full relative overflow-hidden" {...swipeHandlers}>
                 {renderTrack(true)}
 
                 {isZoomed && (
